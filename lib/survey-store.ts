@@ -10,8 +10,9 @@ interface SurveyStore {
  list(owner:string):Promise<SurveyListRow[]>;
  get(id:string,owner?:string):Promise<SurveyRow|null>;
  results(id:string,owner:string):Promise<(SurveyRow & {count:number;responses:ResponseRow[]})|null>;
- create(id:string,owner:string,survey:string,now:number):Promise<void>;
+ create(id:string,owner:string,survey:string,now:number,active?:boolean):Promise<void>;
  setActive(id:string,owner:string,active:boolean,now:number):Promise<boolean>;
+ publish(id:string,owner:string,expected:string,survey:string,now:number):Promise<boolean>;
  update(id:string,owner:string,expected:string,survey:string,lockedFields:boolean,now:number):Promise<'updated'|'missing'|'conflict'>;
  submit(input:Submission):Promise<boolean>;
  remove(id:string,owner:string):Promise<boolean>;
@@ -28,12 +29,15 @@ const workerStore:SurveyStore = {
   const {results}=await db().prepare('SELECT identifier,answers,seen,created FROM survey_responses WHERE survey_id=? ORDER BY created DESC,id DESC LIMIT 1000').bind(id).all<ResponseRow>();
   return {survey:row.survey,active:row.active,count:row.response_count,responses:results};
  },
- async create(id,owner,survey,now){
-  await db().prepare('INSERT INTO surveys(id,owner_id,survey,created,updated) VALUES(?,?,?,?,?)').bind(id,owner,survey,now,now).run();
+ async create(id,owner,survey,now,active=true){
+  await db().prepare('INSERT INTO surveys(id,owner_id,survey,active,created,updated) VALUES(?,?,?,?,?,?)').bind(id,owner,survey,active?1:0,now,now).run();
  },
  async setActive(id,owner,active,now){
   const result=await db().prepare('UPDATE surveys SET active=?,updated=? WHERE id=? AND owner_id=?').bind(active?1:0,now,id,owner).run();
   return changed(result);
+ },
+ async publish(id,owner,expected,survey,now){
+  return changed(await db().prepare('UPDATE surveys SET survey=?,active=1,updated=? WHERE id=? AND owner_id=? AND survey=?').bind(survey,now,id,owner,expected).run());
  },
  async update(id,owner,expected,survey,lockedFields,now){
   const row=await db().prepare('SELECT id FROM surveys WHERE id=? AND owner_id=?').bind(id,owner).first();

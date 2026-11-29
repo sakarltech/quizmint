@@ -23,8 +23,8 @@ export function surveyRepository(pool) {
         return { survey: survey.survey, active: survey.active, count: Number(count.response_count), responses };
       });
     },
-    async create(id, owner, survey, now) {
-      await pool.execute('INSERT INTO surveys(id,owner_id,survey,created,updated) VALUES(?,?,?,?,?)', [id, owner, survey, now, now]);
+    async create(id, owner, survey, now, active = true) {
+      await pool.execute('INSERT INTO surveys(id,owner_id,survey,active,created,updated) VALUES(?,?,?,?,?,?)', [id, owner, survey, active ? 1 : 0, now, now]);
     },
     setActive(id, owner, active, now) {
       return transaction(pool, async connection => {
@@ -33,6 +33,10 @@ export function surveyRepository(pool) {
         await connection.execute('UPDATE surveys SET active=?,updated=? WHERE id=?', [active ? 1 : 0, now, id]);
         return true;
       });
+    },
+    async publish(id, owner, expected, survey, now) {
+      const [result] = await pool.execute('UPDATE surveys SET survey=?,active=1,updated=? WHERE id=? AND owner_id=? AND survey=?', [survey, now, id, owner, expected]);
+      return result.affectedRows === 1;
     },
     update(id, owner, expected, survey, lockedFields, now) {
       return transaction(pool, async connection => {

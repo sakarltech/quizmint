@@ -19,6 +19,33 @@ async function register(email){const r=await account.POST(req('/api/account','PO
 const runId=crypto.randomUUID();
 const owner=await register('owner-'+runId+'@example.test'),other=await register('other-'+runId+'@example.test');
 const survey={title:'Feedback',description:'',closingMessage:'Thanks',identifierLabel:'',questions:[{prompt:'Use this?',type:'single',required:true,options:['Yes','No'],branches:[null,2]},{prompt:'Why?',type:'short',required:true,options:[],branches:[]},{prompt:'Rating',type:'rating',required:false,options:[],branches:[]}]};
+const draftResponse=await collection.POST(req('/api/surveys','POST',{survey,review:true},{cookie:owner}));assert.equal(draftResponse.status,201);
+const draftId=(await draftResponse.json()).id,draftParams={params:Promise.resolve({id:draftId})};
+const draftList=await (await collection.GET(req('/api/surveys','GET',null,{cookie:owner}))).json(),draftEntry=draftList.surveys.find(s=>s.id===draftId),token=draftEntry.review.token;
+assert.equal(draftEntry.review.published,false);assert.equal(draftEntry.active,0);
+assert.equal((await item.GET(req('/api/surveys/'+draftId),draftParams)).status,410);
+assert.equal((await item.GET(req('/api/surveys/'+draftId,'GET',null,{'X-Survey-Preview':'invalid'}),draftParams)).status,404);
+const preview=await (await item.GET(req('/api/surveys/'+draftId,'GET',null,{'X-Survey-Preview':token}),draftParams)).json();assert.equal(preview.preview,true);assert.equal(preview.survey._review,undefined);
+assert.equal((await item.POST(req('/api/surveys/'+draftId,'POST',{responseId:crypto.randomUUID(),identifier:'',answers:[1,null,null]}),draftParams)).status,410);
+assert.equal((await item.PATCH(req('/api/surveys/'+draftId,'PATCH',{active:true},{cookie:owner}),draftParams)).status,400);
+assert.equal((await item.PATCH(req('/api/surveys/'+draftId,'PATCH',{publish:true},{cookie:other}),draftParams)).status,404);
+assert.equal((await item.PATCH(req('/api/surveys/'+draftId,'PATCH',{survey:{...survey,title:'Reviewed'}},{cookie:owner}),draftParams)).status,200);
+assert.equal((await item.PATCH(req('/api/surveys/'+draftId,'PATCH',{publish:true},{cookie:owner}),draftParams)).status,200);
+const published=await (await item.GET(req('/api/surveys/'+draftId),draftParams)).json();assert.equal(published.survey.title,'Reviewed');assert.equal(published.survey._review,undefined);
+assert.equal((await item.POST(req('/api/surveys/'+draftId,'POST',{responseId:crypto.randomUUID(),identifier:'',answers:[1,null,null]}),draftParams)).status,200);
+assert.equal((await item.DELETE(req('/api/surveys/'+draftId,'DELETE',null,{cookie:owner}),draftParams)).status,200);
+if(sql){
+ const {surveyRepository}=await import('../db/namecheap-surveys.mjs');
+ const execute=async(query,values=[])=>{const statement=sql.prepare(query.replace(/ FOR UPDATE$/,''));if(query.startsWith('SELECT'))return [statement.all(...values)];const result=statement.run(...values);return [{affectedRows:Number(result.changes)}];};
+ const pool={execute},repo=surveyRepository(pool),ownerId=sql.prepare('SELECT id FROM creator_users WHERE email=?').get('owner-'+runId+'@example.test').id;
+ const mariaId=crypto.randomUUID().replaceAll('-',''),stored=JSON.stringify(survey),updated=JSON.stringify({...survey,title:'Published'});
+ await repo.create(mariaId,ownerId,stored,Date.now(),false);
+ assert.equal((await repo.get(mariaId)).active,0);
+ assert.equal(await repo.publish(mariaId,ownerId,'stale',updated,Date.now()),false,'Stale publication must fail');
+ assert.equal(await repo.publish(mariaId,ownerId,stored,updated,Date.now()),true);
+ assert.equal((await repo.get(mariaId)).active,1);assert.equal((await repo.get(mariaId)).survey,updated);
+ assert.equal(await repo.remove(mariaId,ownerId),true);
+}
 const create=await collection.POST(req('/api/surveys','POST',survey,{cookie:owner}));assert.equal(create.status,201);const {id}=await create.json(),params={params:Promise.resolve({id})};
 assert.equal((await collection.POST(req('/api/surveys','POST',{...survey,questions:[{...survey.questions[0],branches:[0,null]},...survey.questions.slice(1)]},{cookie:owner}))).status,400,'Backward branches are rejected');
 assert.equal((await item.GET(req('/api/surveys/'+id+'?owner=1','GET',null,{cookie:other}),params)).status,404);
@@ -79,6 +106,20 @@ const ai=await generate.POST(new Request(root+'/api/ai/generate',{method:'POST',
 globalThis.fetch=actualFetch;
 assert.equal(ai.status,200,await ai.clone().text());
 const {quiz}=await ai.json();
+globalThis.fetch=async (url,options)=>{
+ const request=JSON.parse(options.body);
+ assert.match(request.instructions,/distinguish existing respondent questions/i);
+ assert.equal(request.text.format.schema.properties.questions.items.properties.type.enum.includes('short'),true);
+ return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({title:'Customer feedback',description:'Tell us about your experience.',reviewNotes:'Audience inferred from the source.',questions:[{prompt:'What could we improve?',type:'short',required:false,options:[],sourceNote:'Existing question in the document.'}]})}]}]});
+};
+const documentForm=new FormData();
+for(const [key,value] of Object.entries({requestId:crypto.randomUUID(),sourceType:'document',count:'1',kind:'survey',surveyInstructions:'Focus on customers'}))documentForm.set(key,value);
+documentForm.set('file',new File(['Customer feedback questionnaire: What could we improve?'],'survey.txt',{type:'text/plain'}));
+const documentResponse=await generate.POST(new Request(root+'/api/ai/generate',{method:'POST',headers:{Origin:root,cookie:owner},body:documentForm}));
+globalThis.fetch=actualFetch;
+assert.equal(documentResponse.status,200,await documentResponse.clone().text());
+const documentDraft=(await documentResponse.json()).surveyDraft;
+assert.equal(documentDraft.survey.questions[0].type,'short');assert.equal(documentDraft.survey.questions[0].required,false);assert.match(documentDraft.sourceNotes[0],/Existing/);
 const aiCreated=await collection.POST(req('/api/surveys','POST',{...survey,title:quiz.title,questions:quiz.questions.map(q=>({prompt:q.prompt,type:'single',required:true,options:q.options,branches:q.options.map(()=>null)}))},{cookie:owner}));
 assert.equal(aiCreated.status,201);
 const aiId=(await aiCreated.json()).id,aiParams={params:Promise.resolve({id:aiId})};
