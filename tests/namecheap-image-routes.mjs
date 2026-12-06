@@ -31,7 +31,7 @@ try {
   const root = 'https://quizmint.test', ownerToken = '1'.repeat(64), otherToken = '2'.repeat(64);
   const hash = value => createHash('sha256').update(value).digest('hex');
   for (const [id, token] of [['owner', ownerToken], ['other', otherToken]]) {
-    sql.prepare('INSERT INTO creator_users VALUES(?,?,?,?,?)').run(id, id + '@example.test', 'hash', 'salt', 'now');
+    sql.prepare('INSERT INTO creator_users (id,email,password_hash,salt,created) VALUES(?,?,?,?,?)').run(id, id + '@example.test', 'hash', 'salt', 'now');
     sql.prepare('INSERT INTO creator_sessions VALUES(?,?,?)').run(hash(token), id, Date.now() + 600000);
   }
   const png = new Uint8Array([137,80,78,71,13,10,26,10,0,1,2]);

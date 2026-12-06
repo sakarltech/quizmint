@@ -15,6 +15,10 @@ try {
   }});
   const root='http://127.0.0.1:3197';
   for(const path of ['/','/login','/help','/privacy','/terms'])assert.equal((await fetch(root+path)).status,200,path);
+  const home = await fetch(root);
+  for (const name of ['content-security-policy', 'strict-transport-security', 'x-frame-options', 'permissions-policy', 'referrer-policy', 'x-content-type-options']) {
+    assert.ok(home.headers.has(name), name);
+  }
   const forged={'oai-authenticated-user-id':'pretend-admin','oai-authenticated-user-email':'admin@example.test','x-quizmint-client-ip':'1.2.3.4','cf-connecting-ip':'2.3.4.5'};
   assert.equal((await fetch(root+'/api/admin',{headers:forged})).status,401);
   assert.equal((await fetch(root+'/api/platform',{headers:forged})).status,403);

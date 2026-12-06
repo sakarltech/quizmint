@@ -85,9 +85,13 @@ test('managed listener binds before Next initialization and requests await readi
   });
   await new Promise(resolve => setImmediate(resolve));
   const req={headers:{'oai-authenticated-user-id':'forged'},socket:{remoteAddress:'127.0.0.1'}};
-  let body;const res={headersSent:false,destroyed:false,end(value){body=value;}};
+  let body;
+  const headers = {};
+  const res = { headersSent: false, destroyed: false, setHeader(name, value) { headers[name] = value; }, end(value) { body = value; } };
   handler(req,res);
   await new Promise(resolve => setImmediate(resolve));assert.equal(body,undefined);
   releasePreparation();await initializing;
   await new Promise(resolve => setImmediate(resolve));assert.equal(body,'ready');
+  assert.match(headers['Content-Security-Policy'], /frame-ancestors 'self'/);
+  assert.equal(headers['Strict-Transport-Security'], 'max-age=31536000');
 });

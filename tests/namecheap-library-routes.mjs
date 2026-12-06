@@ -7,6 +7,7 @@ const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('wrangler/package.json'))('esbuild');
 const sql = new DatabaseSync(':memory:');
 for (const file of readdirSync('drizzle').filter(f => f.endsWith('.sql')).sort()) sql.exec(readFileSync('drizzle/' + file, 'utf8'));
+sql.exec('ALTER TABLE creator_users ADD COLUMN suspended_at INTEGER; ALTER TABLE creator_users ADD COLUMN suspension_reason TEXT');
 sql.function('JSON_UNQUOTE', value => value);
 sql.function('JSON_LENGTH', value => JSON.parse(value).length);
 sql.function('CONCAT_WS', { varargs: true }, (separator, ...values) => values.join(separator));
@@ -36,7 +37,7 @@ try {
   const teacher = await import('../.sites-runtime/namecheap-library-routes/app/api/teacher/route.mjs');
   const root='https://quizmint.test', tokenA='a'.repeat(64), tokenB='b'.repeat(64);
   for (const [id, token] of [['owner',tokenA],['other',tokenB]]) {
-    sql.prepare('INSERT INTO creator_users VALUES(?,?,?,?,?)').run(id,id+'@example.test','hash','salt','now');
+    sql.prepare('INSERT INTO creator_users (id,email,password_hash,salt,created) VALUES(?,?,?,?,?)').run(id,id+'@example.test','hash','salt','now');
     sql.prepare('INSERT INTO creator_sessions VALUES(?,?,?)').run(createHash('sha256').update(token).digest('hex'),id,Date.now()+60000);
   }
   const req=(path, method='GET', data, token=tokenA, origin=root)=>new Request(root+path,{method,headers:{Origin:origin,'Content-Type':'application/json',...(token?{Cookie:'__Host-quiz_session='+token}:{})},...(data?{body:JSON.stringify(data)}:{})});

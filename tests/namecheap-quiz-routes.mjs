@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('wrangler/package.json'))('esbuild');
 const sql = new DatabaseSync(':memory:');
 for (const file of readdirSync('drizzle').filter(f => f.endsWith('.sql')).sort()) sql.exec(readFileSync('drizzle/' + file, 'utf8'));
+sql.exec('ALTER TABLE creator_users ADD COLUMN suspended_at INTEGER; ALTER TABLE creator_users ADD COLUMN suspension_reason TEXT');
 let failDelete = false, queryCount = 0;
 const execute = async (query, values = []) => {
   queryCount++;
@@ -36,7 +37,7 @@ try {
   const root = 'https://quizmint.test';
   const hash = value => createHash('sha256').update(value).digest('hex');
   for (const [id, token] of [['owner', 'a'.repeat(64)], ['other', 'b'.repeat(64)]]) {
-    sql.prepare('INSERT INTO creator_users VALUES(?,?,?,?,?)').run(id, id + '@example.test', 'hash', 'salt', 'now');
+    sql.prepare('INSERT INTO creator_users (id,email,password_hash,salt,created) VALUES(?,?,?,?,?)').run(id, id + '@example.test', 'hash', 'salt', 'now');
     sql.prepare('INSERT INTO creator_sessions VALUES(?,?,?)').run(hash(token), id, Date.now() + 60000);
   }
   const req = (path, method = 'GET', data, token = 'a'.repeat(64), origin = root) => new Request(root + path, { method, headers: { Origin: origin, 'Content-Type': 'application/json', ...(token ? { Cookie: '__Host-quiz_session=' + token } : {}) }, ...(data ? { body: JSON.stringify(data) } : {}) });

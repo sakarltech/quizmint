@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
 const db=new DatabaseSync(':memory:');db.exec(readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync('drizzle/'+f,'utf8')).join('\n').replaceAll('--> statement-breakpoint',''));
-db.exec('BEGIN');const user=db.prepare('INSERT INTO creator_users VALUES(?,?,?,?,?)'),quiz=db.prepare('INSERT INTO quizzes VALUES(?,?,?,?,?,?,?,?)'),attempt=db.prepare('INSERT INTO attempts VALUES(?,?,?,?,?,?,?)');
+db.exec('BEGIN');const user=db.prepare('INSERT INTO creator_users VALUES(?,?,?,?,?)'),quiz=db.prepare('INSERT INTO quizzes (id,title,subject,description,questions,active,created,owner_id) VALUES(?,?,?,?,?,?,?,?)'),attempt=db.prepare('INSERT INTO attempts VALUES(?,?,?,?,?,?,?)');
 for(let i=0;i<100000;i++){user.run('u'+i,'user'+i+'@synthetic.test','unused','unused','2026-01-01');quiz.run('q'+i,'Synthetic quiz','Testing','Synthetic only','[]',1,'2026-01-01','u'+Math.floor(i/100));}
 for(let i=0;i<250000;i++)attempt.run('a'+i,'q'+(i%100000),'synthetic@example.test',1,1,'{}','2026-01-01');db.exec('COMMIT');
 const query="WITH page AS (SELECT q.* FROM quizzes q WHERE q.owner_id=? ORDER BY q.created DESC,q.id DESC LIMIT 26 OFFSET ?) SELECT q.id,(SELECT COUNT(*) FROM attempts a WHERE a.quiz_id=q.id) submissions FROM page q";

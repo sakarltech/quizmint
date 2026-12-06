@@ -62,30 +62,67 @@ Run `npm run test:namecheap-db` for connection configuration and transaction lif
 checks. A passing mocked test does not verify connectivity to Namecheap; the hosting
 checker is the next manual verification after code deployment.
 
-## Stage 2b: empty MariaDB schema
+## Production release and MariaDB migration
 
-`migrations/mariadb/0001_initial.sql` defines the 19 application tables as InnoDB,
-with UTF-8 binary collation, BIGINT counters/timestamps, bounded indexed identifiers
-and LONGTEXT quiz/document fields. SQLite FTS5 is replaced with a FULLTEXT index on
-public quiz title/subject; the library route still requires a MariaDB query rewrite.
-Existing D1 migrations remain untouched for export/import reference.
+The same command installs the full schema on an empty database and upgrades an
+existing QuizMint database. It runs `0001_initial`, `0002_surveys` and
+`0003_admin_users` in order and journals each migration with a checksum.
+The final migration adds the two creator suspension columns and the admin audit
+table. Existing survey and admin tables created by the older scripts are supported.
 
-`npm run db:setup:namecheap` checks that the selected database is empty without
-creating tables. `npm run db:setup:namecheap -- --apply` explicitly creates the
-application tables plus a checksum/status journal. No accounts, quizzes, credits,
-seeds or old local data are imported. A per-database advisory lock serializes setup.
-Any preexisting non-journal tables cause refusal. A matching completed journal makes
-repeat setup a no-op. Partial setup fails closed; do not blindly delete its journal
-or rerun SQL. Inspect the failure and the database first. DDL implicitly commits,
-so partial table creation cannot be transactionally rolled back.
+1. Rehearse on a restored production backup in a separate staging database.
+   For production, schedule a maintenance window and pause writes. Export a fresh
+   SQL backup using cPanel and keep the previous release available. Keep the
+   private `.env.namecheap`, cPanel environment and `QUIZMINT_IMAGE_DIR` in place.
+2. Put the reviewed release files on the server. From the app root, activate the
+   cPanel Node environment, use the project's pinned pnpm 11.25.0 with a
+   compatible Node version (Node 24 is used in CI), and run the following.
+   Enter the database name shown in cPanel when prompted.
 
-`npm run test:namecheap-schema` checks the schema against every existing D1 column,
-key/index and foreign key, and verifies preview, refusal, journaling, partial-failure,
-checksum and lock behavior. These tests alone do not prove hosting SQL compatibility.
+   ```sh
+   pnpm install --frozen-lockfile
+   pnpm audit --prod
+   pnpm build:namecheap
+   pnpm test:namecheap-built
 
-The schema is only one stage. The app must not be started until its queries, runtime,
-storage, and authentication have been converted and tested. Existing production
-imports will need a separate explicit data conversion process.
+   read -r QUIZMINT_TARGET_DB
+   pnpm db:check:namecheap
+   pnpm db:setup:namecheap --database="$QUIZMINT_TARGET_DB"
+   ```
+
+   Review the preview, then apply and verify the migrations.
+
+   ```sh
+   pnpm db:setup:namecheap --database="$QUIZMINT_TARGET_DB" --apply
+   pnpm db:setup:namecheap --database="$QUIZMINT_TARGET_DB"
+   ```
+
+   The final preview must report
+   that all migrations are verified. The database name must match `DB_NAME` in
+   the CLI and the database selected by the connection. Use a migration user
+   with privileges to create tables, alter `creator_users`, and write the
+   migration journal.
+3. Restart QuizMint from cPanel. Confirm the public response carries CSP, HSTS,
+   frame protection, referrer policy, permissions policy and nosniff.
+
+   ```sh
+   curl -fsS -D - -o /dev/null https://quizmint.co.uk/
+   ```
+
+   Sign in with an existing creator account, open an existing quiz and survey,
+   submit a test response, check that it appears in results, and open admin user
+   management. Resume onboarding after these checks pass.
+
+If a step fails, keep the site in maintenance mode while investigating. MariaDB
+DDL commits as it runs. The pending survey and admin upgrades can be rerun after
+the underlying error is corrected. The runner stops on a partial baseline,
+checksum mismatch, missing baseline table, or nonempty database without the
+baseline journal. On any of those refusals, inspect the database against its
+known-good backup before proceeding. Do not create a journal entry by hand or
+drop existing tables. To recover from an unsuccessful deployment, verify the
+previous build against the upgraded schema on staging before restoring it. If a
+database restore is needed, restore into a separate database first and verify it
+before switching, so a restore cannot silently overwrite later writes.
 
 ## Stage 3a: native account queries
 

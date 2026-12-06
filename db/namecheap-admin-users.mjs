@@ -1,18 +1,5 @@
 import { transaction } from "./namecheap.mjs";
 
-export async function migrateAdminUsers(pool) {
-  const [columns] = await pool.execute(
-    "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='creator_users'",
-  );
-  if (!columns.some((row) => row.COLUMN_NAME === "suspended_at"))
-    await pool.query(
-      "ALTER TABLE creator_users ADD COLUMN suspended_at BIGINT NULL, ADD COLUMN suspension_reason VARCHAR(500) NULL",
-    );
-  await pool.query(
-    "CREATE TABLE IF NOT EXISTS admin_audit_log (id VARCHAR(191) PRIMARY KEY,admin_id VARCHAR(191) NOT NULL,target_user_id VARCHAR(191) NULL,action VARCHAR(64) NOT NULL,detail VARCHAR(500) NULL,created BIGINT NOT NULL,KEY admin_audit_target_created (target_user_id,created)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin",
-  );
-}
-
 export function adminUserRepository(pool) {
   return {
     async list(query = "", offset = 0) {

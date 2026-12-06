@@ -1,0 +1,44 @@
+name: Namecheap release checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, codex/namecheap-migration]
+
+permissions:
+  contents: read
+
+jobs:
+  release-checks:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only-password
+          MARIADB_ROOT_HOST: "%"
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod
+      - run: node --test tests/*.mjs tests/*.cjs
+      - run: node scripts/test-namecheap-migrations.mjs
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ job.services.mariadb.ports['3306'] }}
+          DB_USER: root
+          DB_PASSWORD: ci-only-password
+      - run: pnpm build:namecheap
+      - run: pnpm exec tsc --noEmit
+      - run: pnpm test:namecheap-built

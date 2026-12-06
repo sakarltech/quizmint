@@ -21,12 +21,12 @@ function fake({ tables = [], entry, failAt = -1, lock = 1 } = {}) {
   return { pool: { getConnection: async () => connection }, writes, calls };
 }
 
-test('schema preserves every D1 application column, key, index and foreign key', async () => {
+test('baseline preserves the D1 columns, keys, indexes and foreign keys it owns', async () => {
   const source = new DatabaseSync(':memory:');
   try {
     for (const file of readdirSync('drizzle').filter(f => f.endsWith('.sql')).sort()) source.exec(readFileSync('drizzle/' + file, 'utf8'));
     const schema = await initialSchema();
-    const sourceTables = source.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'public_quiz_search%' ORDER BY name").all().map(row => row.name);
+    const sourceTables = source.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'public_quiz_search%' AND name NOT IN ('surveys', 'survey_responses') ORDER BY name").all().map(row => row.name);
     assert.deepEqual([...schema.tables].sort(), sourceTables);
     for (let n = 0; n < schema.tables.length; n++) {
       const name = schema.tables[n], statement = schema.statements[n];

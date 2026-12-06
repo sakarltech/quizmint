@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('wrangler/package.json'))('esbuild');
 const sql = new DatabaseSync(':memory:');
 for (const file of readdirSync('drizzle').filter(f => f.endsWith('.sql')).sort()) sql.exec(readFileSync('drizzle/' + file, 'utf8'));
+sql.exec('ALTER TABLE creator_users ADD COLUMN suspended_at INTEGER; ALTER TABLE creator_users ADD COLUMN suspension_reason TEXT');
 let queries = 0;
 const execute = async (query, values = []) => {
   queries++;

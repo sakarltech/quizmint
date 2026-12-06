@@ -14,19 +14,14 @@ Apply `drizzle/0012_surveys.sql` after prior migrations before enabling the feat
 
 ## Namecheap release
 
-Use the existing QuizMint Node environment and app root. Check that cPanel and the CLI select the same database. Export a fresh SQL backup before applying the migration and keep the previous application revision available for rollback. Keep the private configuration, OpenAI key and upload directory in place.
+Follow the [production release and migration runbook](namecheap-migration.md#production-release-and-mariadb-migration).
+The shared migration command creates the survey tables and applies the creator
+account schema used by the survey routes. After restarting, publish a test
+survey, submit both branches in a private window, check required fields, and
+verify the results and CSV.
 
-After deploying the tested branch and installing its locked dependencies, run the following commands. Enter the production database name confirmed in cPanel when prompted.
-
-```sh
-read -r SURVEY_DATABASE
-npm run db:check:namecheap
-npm run db:migrate:surveys:namecheap -- --database="$SURVEY_DATABASE"
-npm run build:namecheap
-npm run db:migrate:surveys:namecheap -- --database="$SURVEY_DATABASE" --apply
-npm run db:migrate:surveys:namecheap -- --database="$SURVEY_DATABASE"
-```
-
-The preview checks the selected database and reports which survey tables exist. The apply command runs only `migrations/mariadb/0002_surveys.sql`. It creates `surveys` and `survey_responses` and can be repeated after a successful run. Use the empty-database setup command only for a fresh fixture. Restart QuizMint in cPanel after the migration succeeds. Then sign in, publish a survey, use a private window to submit both branches, check required fields, verify the results and CSV, and submit an existing quiz.
-
-To test the same survey routes against native SQL, use a disposable MariaDB database named `quizmint_survey_test` or `quizmint_survey_test_<suffix>`. Load the initial schema, apply the survey migration and ensure the account suspension columns used by the running application are present. Run `node tests/surveys.mjs --namecheap` with that database's private connection settings available as environment variables. This test registers fixture accounts and uses a mocked AI provider.
+To test the survey routes against native SQL, use a disposable MariaDB database
+named `quizmint_survey_test` or `quizmint_survey_test_<suffix>`. Run the shared
+migration, then run `node tests/surveys.mjs --namecheap` with that database's
+connection settings available as environment variables. This test registers
+fixture accounts and uses a mocked AI provider.
