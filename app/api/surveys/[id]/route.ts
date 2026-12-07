@@ -12,12 +12,16 @@ export async function GET(req:Request,{params}:Context){
   if(!user)return response({error:'Sign in required.'},401);
   const row=await (await surveyStore()).results(id,user.id);
   if(!row)return response({error:'Survey not found.'},404);
-  return response({id,active:!!row.active,survey:JSON.parse(row.survey),count:row.count,responses:row.responses.map(r=>({...r,answers:JSON.parse(r.answers),seen:JSON.parse(r.seen)}))});
+  const stored=JSON.parse(row.survey),review=stored._review;delete stored._review;
+  return response({id,active:!!row.active,survey:stored,review:review||null,count:row.count,responses:row.responses.map(r=>({...r,answers:JSON.parse(r.answers),seen:JSON.parse(r.seen)}))});
  }
  const row=await (await surveyStore()).get(id);
  if(!row)return response({error:'Survey not found.'},404);
+ const stored=JSON.parse(row.survey),review=stored._review;delete stored._review;
+ const token=req.headers.get('x-survey-preview');
+ if(token){if(!review||typeof token!=='string'||token!==review.token)return response({error:'This preview link is invalid.'},404);return response({survey:stored,preview:true});}
  if(!row.active)return response({error:'This survey is closed.'},410);
- return response({survey:JSON.parse(row.survey)});
+ return response({survey:stored});
 }
 
 export async function POST(req:Request,{params}:Context){
@@ -43,7 +47,16 @@ export async function PATCH(req:Request,{params}:Context){
  const {id}=await params;
  try{
   const x=await body(req,500000),store=await surveyStore(),now=Date.now();
+  if(x.publish===true){
+   const owned=await store.get(id,user.id);if(!owned)return response({error:'Survey not found.'},404);
+   const saved=JSON.parse(owned.survey);if(!saved._review)return response({error:'This survey is already published.'},400);
+   saved._review.published=true;
+   if(!await store.publish(id,user.id,owned.survey,JSON.stringify(saved),now))return response({error:'Survey changed. Reload and retry.'},409);
+   return response({ok:true});
+  }
   if(typeof x.active==='boolean'){
+   const owned=await store.get(id,user.id);if(!owned)return response({error:'Survey not found.'},404);
+   if(x.active&&JSON.parse(owned.survey)._review?.published===false)return response({error:'Publish the survey before opening it.'},400);
    if(!await store.setActive(id,user.id,x.active,now))return response({error:'Survey not found.'},404);
    return response({ok:true});
   }
@@ -52,7 +65,8 @@ export async function PATCH(req:Request,{params}:Context){
   if(!owned)return response({error:'Survey not found.'},404);
   const old=validateSurvey(JSON.parse(owned.survey));
   const locked=JSON.stringify(old.questions)!==JSON.stringify(survey.questions)||old.identifierLabel!==survey.identifierLabel;
-  const outcome=await store.update(id,user.id,owned.survey,JSON.stringify(survey),locked,now);
+  const metadata=JSON.parse(owned.survey)._review;
+  const outcome=await store.update(id,user.id,owned.survey,JSON.stringify(metadata?{...survey,_review:metadata}:survey),locked,now);
   if(outcome==='missing')return response({error:'Survey not found.'},404);
   if(outcome==='conflict')return response({error:locked?'Questions and identifier settings are locked after the first response. Duplicate the survey to change them.':'Survey changed. Reload and retry.'},409);
   return response({ok:true});
