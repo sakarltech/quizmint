@@ -106,7 +106,7 @@ export default function InternalDesign({
       active: path === "/teacher" || path === "/admin",
     },
     {
-      href: library + "?studio=manual",
+      href: library + "?studio=create",
       label: "Create a quiz",
       icon: FileText,
       active: false,

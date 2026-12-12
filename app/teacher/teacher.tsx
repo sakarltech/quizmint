@@ -67,7 +67,8 @@ export default function Teacher({
   useEffect(() => {
     login();
     const studio = new URLSearchParams(location.search).get("studio");
-    if (studio === "manual" || studio === "ai") openCreation(studio);
+    if (studio === "create" || studio === "manual") openCreation();
+    else if (studio === "ai") openCreation("ai");
   }, []);
   useEffect(() => {
     if (ready && showAI)
@@ -314,14 +315,14 @@ export default function Teacher({
               <button
                 type="button"
                 className="shortcut-card shortcut-manual"
-                onClick={() => openCreation("manual")}
+                onClick={() => openCreation()}
               >
                 <span className="shortcut-icon">
                   <Plus size={24} />
                 </span>
                 <span>
                   <strong>Create a quiz</strong>
-                  <small>Start with a blank quiz</small>
+                  <small>Choose how to create your quiz</small>
                 </span>
                 <ArrowUpRight size={21} />
               </button>
