@@ -24,6 +24,8 @@ import { sample } from "../../lib/sample";
 import AIBuilder from "./ai-builder";
 import QuestionVisualTools from "./question-visual-tools";
 import DocumentImport from "./document-import";
+import QuestionDiagram from "../../components/question-diagram";
+import QuestionImage from "../../components/question-image";
 
 const blankQuestion = () => ({
   prompt: "",
@@ -39,7 +41,6 @@ const emptyQuiz = () => ({
   questions: [blankQuestion()],
 });
 type View = "list" | "create" | "edit" | "results";
-type CreationMode = "manual" | "ai" | null;
 
 export default function Teacher({
   adminMode = false,
@@ -54,7 +55,7 @@ export default function Teacher({
     [quizzes, setQuizzes] = useState<any[]>([]),
     [attempts, setAttempts] = useState<any[]>([]);
   const [view, setView] = useState<View>("list"),
-    [creationMode, setCreationMode] = useState<CreationMode>(null),
+    [showPreview, setShowPreview] = useState(false),
     [selected, setSelected] = useState<any>(null),
     [draft, setDraft] = useState<any>(emptyQuiz());
   const [message, setMessage] = useState(""),
@@ -70,6 +71,9 @@ export default function Teacher({
     if (studio === "create" || studio === "manual") openCreation();
     else if (studio === "ai") openCreation("ai");
   }, []);
+  useEffect(() => {
+    if (showPreview) document.getElementById("quiz-preview")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [showPreview]);
   useEffect(() => {
     if (ready && showAI)
       document
@@ -119,12 +123,13 @@ export default function Teacher({
   }
   function openCreation(mode?: "manual" | "ai") {
     setDraft(emptyQuiz());
-    setCreationMode(mode || null);
+    setShowPreview(false);
     setShowAI(false);
     setShowImport(false);
     setError("");
     setMessage("");
-    setView("create");
+    if (mode) { setShowAI(mode === "ai"); setView("edit"); }
+    else setView("create");
   }
   function updateQuestion(i: number, field: string, value: any) {
     setDraft((d: any) => ({
@@ -182,6 +187,8 @@ export default function Teacher({
   const useAIDraft = (quiz: any) => {
     setDraft((current: any) => ({
       ...current,
+      title: current.title || quiz.title || "",
+      description: current.description || quiz.description || "",
       subject: current.subject || quiz.subject || "",
       questions: quiz.questions,
     }));
@@ -524,111 +531,40 @@ export default function Teacher({
               <div>
                 <span className="eyebrow">CREATE A QUIZ</span>
                 <h1>
-                  {creationMode
-                    ? "Start with the essentials."
-                    : "How would you like to create?"}
+                  How would you like to create?
                 </h1>
                 <p className="muted">
-                  {creationMode
-                    ? "Name the quiz and tell learners what to expect."
-                    : "Choose a path. You can review every question before sharing."}
+                  Choose a path. You can review every question before sharing.
                 </p>
               </div>
             </div>
-            {!creationMode ? (
               <section className="creation-paths">
                 <button
                   type="button"
                   className="creation-path"
-                  onClick={() => setCreationMode("manual")}
+                  onClick={() => { setShowAI(false); setView("edit"); }}
                 >
                   <Plus size={28} />
                   <strong>Manual creation</strong>
                   <small>
-                    Write your title and instructions, then go straight to the
-                    quiz editor. Add and refine questions at your own pace.
+                    Add your title, instructions and questions in the quiz editor.
                   </small>
                   <span className="text-link">Create manually →</span>
                 </button>
                 <button
                   type="button"
                   className="creation-path"
-                  onClick={() => setCreationMode("ai")}
+                  onClick={() => { setShowAI(true); setView("edit"); }}
                 >
                   <Sparkles size={28} />
                   <strong>Assisted creation</strong>
                   <small>
-                    Set the quiz title and instructions first. Then use AI to
-                    draft questions from a topic, text, document or recording.
+                    Use AI to draft questions from a topic, text, document or recording.
                   </small>
                   <span className="text-link">Create with AI →</span>
                 </button>
               </section>
-            ) : (
-              <form
-                className="creation-setup"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setShowAI(creationMode === "ai");
-                  setShowImport(false);
-                  setView("edit");
-                }}
-              >
-                <section className="editor-card">
-                  <span className="pill creation-mode">
-                    {creationMode === "ai"
-                      ? "ASSISTED CREATION"
-                      : "MANUAL CREATION"}
-                  </span>
-                  <h2>
-                    {creationMode === "ai"
-                      ? "What is this AI draft for?"
-                      : "What will learners work on?"}
-                  </h2>
-                  <label>
-                    Quiz title
-                    <input
-                      required
-                      maxLength={120}
-                      autoFocus
-                      placeholder="e.g. Communication essentials"
-                      value={draft.title}
-                      onChange={(e) =>
-                        setDraft({ ...draft, title: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Participant instructions / description
-                    <textarea
-                      required
-                      maxLength={1000}
-                      rows={4}
-                      placeholder="e.g. Check your understanding of the key ideas before the workshop."
-                      value={draft.description}
-                      onChange={(e) =>
-                        setDraft({ ...draft, description: e.target.value })
-                      }
-                    />
-                  </label>
-                  <div className="row">
-                    <button
-                      type="button"
-                      className="btn outline"
-                      onClick={() => setCreationMode(null)}
-                    >
-                      Choose another path
-                    </button>
-                    <button className="btn">
-                      {creationMode === "ai"
-                        ? "Continue to AI questions"
-                        : "Continue to quiz editor"}{" "}
-                      <ArrowUpRight size={17} />
-                    </button>
-                  </div>
-                </section>
-              </form>
-            )}
+
           </>
         ) : view === "edit" ? (
           <>
@@ -907,6 +843,7 @@ export default function Teacher({
                     </label>
                   </section>
                 ))}
+                {showPreview && <section id="quiz-preview" className="editor-card" aria-label="Quiz preview"><h2>Quiz preview</h2><h3>{draft.title || "Untitled quiz"}</h3><p>{draft.description}</p>{draft.questions.map((q: any, i: number) => <div key={i}><h3>{i + 1}. {q.prompt || "Untitled question"}</h3><QuestionImage image={q.image} adminMode={adminMode}/><QuestionDiagram diagram={q.diagram}/>{Array.isArray(q.correct) && <p>Select all that apply</p>}<ol type="A">{q.options.map((option: string, j: number) => <li key={j}>{option} {answerOptions(q.correct).includes(j) && "✓"}</li>)}</ol><p>{q.explanation}</p></div>)}</section>}
                 <div className="row between editor-footer">
                   <button
                     className="btn outline"
@@ -921,6 +858,7 @@ export default function Teacher({
                   >
                     <Plus size={17} /> Add question
                   </button>
+                  <button className="btn outline" type="button" disabled={imageUploads > 0} onClick={() => setShowPreview(!showPreview)}>{showPreview ? "Close preview" : "Preview questions"}</button>
                   <button className="btn" disabled={busy || imageUploads > 0}>
                     {imageUploads > 0
                       ? "Preparing visuals…"
