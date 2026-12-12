@@ -51,4 +51,29 @@ const p1=await (await teacher.GET(request('/api/teacher','GET',null,{cookie}))).
 for(let i=0;i<250;i++)sql.prepare('INSERT INTO attempts(id,quiz_id,student,score,total,result,created) VALUES(?,?,?,?,?,?,?)').run('result-'+String(i).padStart(3,'0'),id,'synthetic@example.test',1,1,'{}','2027-01-01');
 const resultsFirst=await (await teacher.GET(request('/api/teacher?results='+id,'GET',null,{cookie}))).json(),resultsLast=await (await teacher.GET(request('/api/teacher?results='+id+'&resultOffset=200','GET',null,{cookie}))).json();assert.equal(resultsFirst.attempts.length,100);assert.equal(resultsFirst.nextResultOffset,100);assert.equal(resultsLast.attempts.length,50);assert.equal(resultsLast.nextResultOffset,null);
 const health=await (await platform.GET(request('/api/platform','GET',null,admin))).json();assert.equal(health.config.monthlyBudgetCents,5000);assert.ok(!JSON.stringify(health).includes('creator@example.test'),'Health records expose no creator emails');
+await platform.PATCH(request('/api/platform','PATCH',defaults,admin));
+const warnings = [], warn = console.warn;
+try {
+  console.warn = (...args) => warnings.push(args);
+  for (const [status, code, expected] of [
+    [401, 'invalid_api_key', /API key/],
+    [429, 'insufficient_quota', /billing/],
+    [429, 'rate_limit_exceeded', /too many requests/],
+    [404, 'model_not_found', /model permissions/],
+    [400, 'invalid_json_schema', /rejected/],
+    [503, null, /temporarily unavailable/],
+  ]) {
+    globalThis.fetch = async () => new Response(code ? JSON.stringify({error:{code,message:'private-data'}}) : 'private-data', {status,headers:{'x-request-id':'req_test'}});
+    await assert.rejects(meteredAI('quiz-generation',null,'responses',aiInit,90000), error => {
+      assert.match(error.message, expected);
+      assert.doesNotMatch(error.message, /private-data/);
+      return true;
+    });
+    assert.equal(warnings.at(-1)[1].status,status);
+    assert.equal(warnings.at(-1)[1].requestId,'req_test');
+  }
+  assert.doesNotMatch(JSON.stringify(warnings), /private-data/);
+} finally {
+  console.warn = warn;
+}
 globalThis.fetch=realFetch;sql.close();console.log('Passed: admin/CSRF guards, budget stop, atomic spend reservations, pause, queue capacity/FIFO/ownership, explicit public sharing, search, safe cloning, moderation and pagination.');

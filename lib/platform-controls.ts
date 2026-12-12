@@ -3,6 +3,16 @@ import {nativePlatformStore} from './platform-store';
 export const defaults={monthlyBudgetCents:5000,alertPercent:80,maxConcurrent:4,mintyGlobalLimit:240,aiPaused:false};
 export async function platformConfig(){const native=await nativePlatformStore();if(native)return {...defaults,...await native.config()} as typeof defaults;const row:any=await db().prepare("SELECT value FROM platform_settings WHERE id='controls'").first();return {...defaults,...(row?JSON.parse(row.value):{})} as typeof defaults;}
 export async function usageSummary(){const month=new Date().toISOString().slice(0,7);const native=await nativePlatformStore();if(native)return native.summary(month);const row:any=await db().prepare("SELECT COALESCE(SUM(cost_micro),0) cost,COALESCE(SUM(CASE WHEN status='reserved' THEN reserved_micro ELSE 0 END),0) reserved,COUNT(*) calls,COALESCE(SUM(CASE WHEN status IN ('failed','uncertain') THEN 1 ELSE 0 END),0) failures,COALESCE(AVG(CASE WHEN status IN ('completed','failed') THEN duration_ms END),0) latency FROM ai_usage WHERE month=?").bind(month).first();return {month,...row};}
+function providerMessage(status: number, code: string) {
+ if (code === 'insufficient_quota' || code === 'billing_hard_limit_reached')
+  return 'The platform has reached its AI provider spending limit. Ask an administrator to check OpenAI billing.';
+ if (status === 401) return 'AI authentication failed. Ask an administrator to check the OpenAI API key.';
+ if (status === 403 || code === 'model_not_found')
+  return 'AI access was denied. Ask an administrator to check OpenAI project and model permissions.';
+ if (status === 429) return 'The AI provider is receiving too many requests. Please try again in a minute.';
+ if (status === 400 || status === 422) return 'The AI provider rejected the request. Contact support if this continues.';
+ return 'AI service is temporarily unavailable. Please try again later.';
+}
 // Reservations include a conservative estimate. Unknown/failed calls retain that
 // estimate because a disconnected request may still have incurred provider cost.
 export async function meteredAI(feature:string,userId:string|null,path:string,init:RequestInit,timeout:number){
@@ -26,8 +36,18 @@ export async function meteredAI(feature:string,userId:string|null,path:string,in
  }
  try{
   const {env}=await import('cloudflare:workers');
-  const r=await fetch('https://api.openai.com/v1/'+path,{...init,headers:{Authorization:'Bearer '+(env as any).OPENAI_API_KEY,...init.headers},signal:AbortSignal.timeout(timeout)});
-  const x:any=await r.json();if(!r.ok)throw Error('AI service is unavailable. Please try again.');
+  const r=await fetch('https://api.openai.com/v1/'+path,{...init,headers:{Authorization:'Bearer '+String((env as any).OPENAI_API_KEY ?? '').trim(),...init.headers},signal:AbortSignal.timeout(timeout)});
+  if (!r.ok) {
+   const body = await r.json().catch(() => null) as {error?: {code?: string, type?: string}} | null;
+   const code = body?.error?.code || body?.error?.type;
+   // Provider messages can contain credentials or submitted content.
+   console.warn('OpenAI request failed', {
+    feature, model, status: r.status, requestId: r.headers.get('x-request-id'),
+    code: typeof code === 'string' && /^[a-z_]{1,64}$/.test(code) ? code : 'unknown',
+   });
+   throw Error(providerMessage(r.status, code ?? ""));
+  }
+  const x:any=await r.json();
   const input=Number(x.usage?.input_tokens||0),output=Number(x.usage?.output_tokens||0);
   const measured=isAudio?Number.isFinite(x.duration)&&x.duration>=0:Number.isInteger(x.usage?.input_tokens)&&x.usage.input_tokens>=0&&Number.isInteger(x.usage?.output_tokens)&&x.usage.output_tokens>=0;
   const cached=Math.max(0,Math.min(input,Number(x.usage?.input_tokens_details?.cached_tokens)||0));
