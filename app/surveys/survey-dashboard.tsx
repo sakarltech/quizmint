@@ -31,7 +31,7 @@ async function api(path: string, init: RequestInit = {}): Promise<any> {
   if (!r.ok) throw Error(x.error || "Please try again.");
   return x;
 }
-export default function SurveyDashboard() {
+export default function SurveyDashboard({ showAdminLink = false }: { showAdminLink?: boolean }) {
   const [list, setList] = useState<Entry[]>([]),
     [draft, setDraft] = useState<Survey>(empty),
     [id, setId] = useState(""),
@@ -177,6 +177,7 @@ export default function SurveyDashboard() {
           <a className="text-link" href="/teacher">
             Quizzes
           </a>
+          {showAdminLink && <a className="text-link" href="/admin">Admin</a>}
           <a className="text-link" href="/profile">
             My profile
           </a>

@@ -45,10 +45,12 @@ export default function Teacher({
   adminMode = false,
   creatorEmail,
   accountSignOut = false,
+  showAdminLink = false,
 }: {
   adminMode?: boolean;
   creatorEmail?: string;
   accountSignOut?: boolean;
+  showAdminLink?: boolean;
 }) {
   const [ready, setReady] = useState(false),
     [quizzes, setQuizzes] = useState<any[]>([]),
@@ -207,6 +209,9 @@ export default function Teacher({
                 Health & costs
               </a>
             </>
+          )}
+          {!adminMode && showAdminLink && (
+            <a className="text-link" href="/admin">Admin</a>
           )}
           {!adminMode && (
             <a className="text-link" href="/profile">
