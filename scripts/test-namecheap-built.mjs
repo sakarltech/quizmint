@@ -14,11 +14,23 @@ try {
     return server;
   }});
   const root='http://127.0.0.1:3197';
-  for(const path of ['/','/login','/help','/privacy','/terms'])assert.equal((await fetch(root+path)).status,200,path);
+  for(const path of ['/','/login','/help','/privacy','/terms']) {
+    const response = await fetch(root+path);
+    assert.equal(response.status,200,path);
+    assert.match(response.headers.get('content-security-policy') || '', /frame-ancestors 'self'/);
+    assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000');
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+    assert.equal(response.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+  }
   const forged={'oai-authenticated-user-id':'pretend-admin','oai-authenticated-user-email':'admin@example.test','x-quizmint-client-ip':'1.2.3.4','cf-connecting-ip':'2.3.4.5'};
   assert.equal((await fetch(root+'/api/admin',{headers:forged})).status,401);
   assert.equal((await fetch(root+'/api/platform',{headers:forged})).status,403);
-  assert.equal((await fetch(root+'/api/account')).status,401);
+  const account = await fetch(root+'/api/account');
+  assert.equal(account.status,401);
+  assert.match(account.headers.get('content-security-policy') || '', /frame-ancestors 'self'/);
+  assert.equal(account.headers.get('x-content-type-options'), 'nosniff');
   const page=await fetch(root+'/admin',{headers:forged,redirect:'manual'});
   assert.equal(page.status,307);assert.ok(page.headers.get('location').includes('/login?next=admin'));
   const blocked=await fetch(root+'/api/account',{method:'POST',headers:{Origin:'https://evil.test','Content-Type':'application/json'},body:'{}'});
