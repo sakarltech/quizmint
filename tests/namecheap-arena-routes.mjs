@@ -40,12 +40,13 @@ try {
   assert.equal((await (await arena.GET(request('/api/arena', 'GET', null, host))).json()).rooms.length, 1);
   assert.equal((await call('GET', null, other, '?host=1')).status, 403);
   assert.equal((await call('PATCH', { action: 'start', version: 0 }, other)).status, 403);
-  assert.equal((await call('POST', { action: 'join', name: 'Minty', token: playerToken })).status, 201);
+  assert.equal((await call('POST', { action: 'join', name: 'Minty', avatar: 'invalid', token: playerToken })).status, 400);
+  assert.equal((await call('POST', { action: 'join', name: 'Minty', avatar: '🦊', token: playerToken })).status, 201);
   assert.equal((await call('POST', { action: 'join', name: 'Minty', token: playerToken })).status, 200);
-  assert.equal((await call('POST', { action: 'join', name: 'mINTY', token: secondToken })).status, 409);
+  assert.equal((await call('POST', { action: 'join', name: 'mINTY', avatar: '🐼', token: secondToken })).status, 409);
   assert.equal((await call('POST', { action: 'join', name: 'Bright', token: secondToken })).status, 201);
   let state = await (await call('GET', null, guest(playerToken))).json();
-  assert.equal(state.players, 2); assert.equal(state.me.name, 'Minty'); assert.equal(state.question, null);
+  assert.equal(state.players, 2); assert.equal(state.me.name, '🦊 Minty'); assert.ok(state.leaderboard.some(player => player.name === '🦊 Minty')); assert.equal(state.question, null);
   assert.equal((await call('GET', null, guest('c'.repeat(64)))).status, 401);
   assert.equal((await call('PATCH', { action: 'start', version: 0 }, host)).status, 200);
   assert.equal((await call('PATCH', { action: 'start', version: 0 }, host)).status, 409);
@@ -82,7 +83,7 @@ try {
   assert.equal((await call('PATCH', { action: 'reveal', version: state.version }, host)).status, 200);
   state = await (await call('GET')).json();
   assert.equal((await call('PATCH', { action: 'next', version: state.version }, host)).status, 200);
-  state = await (await call('GET', null, guest(playerToken))).json(); assert.equal(state.status, 'finished'); assert.equal(state.me.name, 'Minty');
+  state = await (await call('GET', null, guest(playerToken))).json(); assert.equal(state.status, 'finished'); assert.equal(state.me.name, '🦊 Minty');
   assert.equal((await call('DELETE', null, other)).status, 403);
   assert.equal((await call('DELETE', null, host)).status, 200);
   assert.equal((await call('GET')).status, 404);

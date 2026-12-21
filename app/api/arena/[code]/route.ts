@@ -1,3 +1,4 @@
+import {arenaAvatars} from '../../../../lib/arena-identity';
 import {encodeArenaAnswer,decodeArenaAnswer} from '../../../../lib/arena-answer.mjs';
 import {matchesAnswer,validAnswer} from '../../../../lib/quiz';
 import {nativeArenaStore} from '../../../../lib/arena-store';
@@ -20,10 +21,10 @@ export async function POST(req:Request,{params}:Context){if(!sameOrigin(req))ret
  if(x.action==='join'){
   if(r.status!=='lobby')return response({error:'This competition has started. Existing players can reconnect on their original device.'},409);
   if(!await throttle('arena-join:'+code+':'+clientIp(req),120))return response({error:'Too many join attempts. Please wait.'},429);
-  const name=nickname(x.name);if(typeof x.token!=='string'||!/^[a-f0-9]{64}$/.test(x.token))throw Error('Unable to register this device. Please retry.');const hash=await digest(x.token);
-  const native=await nativeArenaStore();if(native){const joined=await native.join({code,id:crypto.randomUUID(),tokenHash:hash,name,limit:ARENA_LIMIT});if(!joined)return response({error:'That name is taken, the room is full, or the competition has started. Choose another name or check with the host.'},409);invalidateArena(code);return response({player:joined.player},joined.created?201:200);}
+  const nicknameValue=nickname(x.name);if(x.avatar!==undefined&&x.avatar!==''&&!arenaAvatars.some(a=>a.emoji===x.avatar))throw Error('Choose a valid avatar.');const name=x.avatar?x.avatar+' '+nicknameValue:nicknameValue;const nameKey=nicknameValue.toLowerCase();if(typeof x.token!=='string'||!/^[a-f0-9]{64}$/.test(x.token))throw Error('Unable to register this device. Please retry.');const hash=await digest(x.token);
+  const native=await nativeArenaStore();if(native){const joined=await native.join({code,id:crypto.randomUUID(),tokenHash:hash,name,nameKey,limit:ARENA_LIMIT});if(!joined)return response({error:'That name is taken, the room is full, or the competition has started. Choose another name or check with the host.'},409);invalidateArena(code);return response({player:joined.player},joined.created?201:200);}
   const previous=await db().prepare('SELECT id,name FROM arena_players WHERE room_code=? AND token_hash=?').bind(code,hash).first<any>();if(previous)return response({player:previous});
-  const id=crypto.randomUUID();const saved=await db().prepare("INSERT OR IGNORE INTO arena_players(id,room_code,token_hash,name,name_key,joined) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM arena_rooms WHERE code=? AND status='lobby' AND expires>?) AND (SELECT COUNT(*) FROM arena_players WHERE room_code=?)<?").bind(id,code,hash,name,name.toLowerCase(),Date.now(),code,Date.now(),code,ARENA_LIMIT).run();
+  const id=crypto.randomUUID();const saved=await db().prepare("INSERT OR IGNORE INTO arena_players(id,room_code,token_hash,name,name_key,joined) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM arena_rooms WHERE code=? AND status='lobby' AND expires>?) AND (SELECT COUNT(*) FROM arena_players WHERE room_code=?)<?").bind(id,code,hash,name,nameKey,Date.now(),code,Date.now(),code,ARENA_LIMIT).run();
   if(!((saved as any).meta?.changes||(saved as any).changes))return response({error:'That name is taken, the room is full, or the competition has started. Choose another name or check with the host.'},409);invalidateArena(code);return response({player:{id,name}},201);
  }
  if(x.action==='answer'){
