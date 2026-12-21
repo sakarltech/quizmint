@@ -22,7 +22,7 @@ export function arenaRepository(pool) {
     },
     async answerCount(code, index) { return Number((await rows(pool, 'SELECT COUNT(*) n FROM arena_answers WHERE room_code=? AND question_index=?', [code, index]))[0].n); },
     async selected(code, playerId, index) { return selected(pool, code, playerId, index); },
-    async join({ code, id, tokenHash, name, limit = 100 }) {
+    async join({ code, id, tokenHash, name, nameKey = name.toLowerCase(), limit = 100 }) {
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw Error('Invalid Arena capacity.');
       return transaction(pool, async connection => {
         // Always lock the room before players/answers, including deletion and host
@@ -34,7 +34,7 @@ export function arenaRepository(pool) {
         const [count] = await rows(connection, 'SELECT COUNT(*) n FROM arena_players WHERE room_code=?', [code]);
         if (Number(count.n) >= limit) return null;
         try {
-          await connection.execute('INSERT INTO arena_players(id,room_code,token_hash,name,name_key,joined) VALUES(?,?,?,?,?,?)', [id, code, tokenHash, name, name.toLowerCase(), now]);
+          await connection.execute('INSERT INTO arena_players(id,room_code,token_hash,name,name_key,joined) VALUES(?,?,?,?,?,?)', [id, code, tokenHash, name, nameKey, now]);
         } catch (error) { if (error?.code === 'ER_DUP_ENTRY') return null; throw error; }
         return { player: { id, name }, created: true };
       });
