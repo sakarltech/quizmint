@@ -1,3 +1,4 @@
+import { AI_UPLOAD_BYTES, AI_REQUEST_BYTES } from "../../../../lib/ai-upload-limits";
 import { aiStore } from "../../../../lib/ai-store";
 import {
   meteredAI,
@@ -110,8 +111,8 @@ async function readSource(form: FormData) {
     throw Error("Use up to 400,000 characters per source.");
   const file = form.get("file");
   if (type === "document" || type === "media") {
-    if (!(file instanceof File) || !file.size || file.size > 8 * 1024 * 1024)
-      throw Error("Upload one file of up to 8 MB.");
+    if (!(file instanceof File) || !file.size || file.size > AI_UPLOAD_BYTES)
+      throw Error("Upload one file of up to 15 MB.");
     const ext = file.name.split(".").pop()?.toLowerCase();
     if (type === "media") {
       if (
@@ -345,9 +346,9 @@ async function limitedForm(req: Request) {
     const r = await reader.read();
     if (r.done) break;
     size += r.value.byteLength;
-    if (size > 9 * 1024 * 1024) {
+    if (size > AI_REQUEST_BYTES) {
       await reader.cancel();
-      throw Error("Upload one file up to 8 MB.");
+      throw Error("Upload one file up to 15 MB.");
     }
     chunks.push(r.value);
   }
@@ -375,8 +376,8 @@ export async function POST(req: Request) {
       },
       503,
     );
-  if (Number(req.headers.get("content-length") || 0) > 9 * 1024 * 1024)
-    return response({ error: "Upload up to 8 MB." }, 413);
+  if (Number(req.headers.get("content-length") || 0) > AI_REQUEST_BYTES)
+    return response({ error: "Upload up to 15 MB." }, 413);
   let jobId = "";
   let reserved = false;
   let ticket = false;

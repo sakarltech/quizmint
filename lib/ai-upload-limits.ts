@@ -1,0 +1,3 @@
+export const AI_UPLOAD_MB = 15;
+export const AI_UPLOAD_BYTES = AI_UPLOAD_MB * 1024 * 1024;
+export const AI_REQUEST_BYTES = AI_UPLOAD_BYTES + 1024 * 1024;
