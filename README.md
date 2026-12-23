@@ -150,7 +150,7 @@ Inputs: topic, pasted text, PDF (including scans via the vision-capable model), 
 PPTX, TXT, Markdown, CSV, HTML and JSON. Legacy/other formats can be pasted as text.
 Audio/video use the speech transcription endpoint (MP3, MP4 with audio, M4A, WAV,
 WebM, MPEG, MPGA, OGG). Silent videos and visual scene analysis are unsupported.
-Limits: 8 MB per upload, 400,000 characters of extracted text, 10 minutes of media,
+Limits: 15 MB per upload, 400,000 characters of extracted text, 10 minutes of media,
 50 questions/request and 15 requests/15 minutes per account. Very large or complex
 PDFs may fail. DOCX/PPTX decompression is bounded to 20 MB and 1,000 entries.
 

@@ -381,7 +381,7 @@ export default function SurveyDashboard() {
                 >
                   Interpret document with AI
                 </button>
-                <p className="fine">AI accepts PDF, DOCX, PPTX, TXT, Markdown and CSV up to 8 MB. Review all generated questions before saving. Excel is supported by the separate import option.</p>
+                <p className="fine">AI accepts PDF, DOCX, PPTX, TXT, Markdown and CSV up to 15 MB. Review all generated questions before saving. Excel is supported by the separate import option.</p>
                 <label>
                   Topic or instructions for AI
                   <textarea
