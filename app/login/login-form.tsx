@@ -1,0 +1,159 @@
+"use client";
+import GoogleSignInButton from "../../components/google-signin-button";
+import Brand from "../../components/brand";
+import { useState } from "react";
+import { CheckCircle2 } from "lucide-react";
+export default function Login({ googleEnabled, googleNotice }: { googleEnabled: boolean; googleNotice?: string }) {
+  const [mode, setMode] = useState<"login" | "register">("login"),
+    [email, setEmail] = useState(""),
+    [password, setPassword] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(googleNotice || "");
+  return (
+    <>
+      <header className="header">
+        <Brand />
+      </header>
+      <main className="student-shell login-shell">
+        <section className="start-card">
+          <span className="pill">QUIZ CREATORS</span>
+          <h1>
+            {mode === "register"
+              ? "Create your account."
+              : "Your creator workspace."}
+          </h1>
+          <p className="lead">
+            Create quizzes and surveys, share participant links and review
+            responses.
+          </p>
+          {mode === "register" && (
+            <div className="auth-benefit">
+              <CheckCircle2 size={20} />
+              20 free AI questions every month
+            </div>
+          )}
+          <div className="row">
+            <button
+              className={"btn small " + (mode === "login" ? "" : "outline")}
+              onClick={() => {
+                setMode("login");
+                setError("");
+              }}
+            >
+              Sign in
+            </button>
+            <button
+              className={"btn small " + (mode === "register" ? "" : "outline")}
+              onClick={() => {
+                setMode("register");
+                setError("");
+              }}
+            >
+              Create account
+            </button>
+          </div>
+          {googleEnabled && (
+            <div>
+              <GoogleSignInButton/>
+              <p className="fine">
+                By continuing, you agree to the <a href="/terms">Terms of Use</a> and acknowledge the <a href="/privacy">Privacy Policy</a>.
+              </p>
+            </div>
+          )}
+          {error && (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          )}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              setError("");
+              try {
+                const r = await fetch("/api/account", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: mode, email, password }),
+                });
+                const x: any = await r.json();
+                if (!r.ok) throw Error(x.error);
+                const destination = new URLSearchParams(
+                  window.location.search,
+                ).get("next");
+                window.location.assign(
+                  destination === "surveys"
+                    ? "/surveys"
+                    : destination === "admin"
+                      ? "/admin"
+                      : destination === "admin-health"
+                        ? "/admin/health"
+                        : destination === "admin-users"
+                          ? "/admin/users"
+                          : destination === "pricing"
+                            ? "/pricing"
+                            : mode === "register"
+                              ? "/profile?welcome=1"
+                              : "/teacher",
+                );
+              } catch (e) {
+                setError((e as Error).message);
+                setBusy(false);
+              }
+            }}
+          >
+            <label>
+              Email address
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                maxLength={254}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <label>
+              Password
+              <input
+                type="password"
+                autoComplete={
+                  mode === "register" ? "new-password" : "current-password"
+                }
+                required
+                minLength={mode === "register" ? 12 : 1}
+                maxLength={128}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+            <p hidden={mode !== "login"}>
+              <a className="text-link" href="/forgot-password">
+                Forgot your password?
+              </a>
+            </p>
+            <p className="fine">
+              {mode === "register" ? "Use at least 12 characters. " : ""}
+              Participants do not need an account to take a quiz or complete a
+              survey.
+            </p>
+            {mode === "register" && (
+              <p className="fine">
+                By creating an account, you agree to the{" "}
+                <a href="/terms">Terms of Use</a> and acknowledge the{" "}
+                <a href="/privacy">Privacy Policy</a>.
+              </p>
+            )}
+            <button className="btn" disabled={busy}>
+              {busy
+                ? "Please wait…"
+                : mode === "register"
+                  ? "Create account"
+                  : "Sign in"}
+            </button>
+          </form>
+        </section>
+      </main>
+    </>
+  );
+}

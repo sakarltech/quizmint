@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS creator_google_identities (
+  google_subject VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  user_id VARCHAR(191) NOT NULL UNIQUE,
+  FOREIGN KEY (user_id) REFERENCES creator_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
