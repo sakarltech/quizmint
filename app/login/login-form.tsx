@@ -32,7 +32,7 @@ export default function Login({ googleEnabled, googleNotice }: { googleEnabled: 
               20 free AI questions every month
             </div>
           )}
-          <div className="row">
+          <div className="row login-actions">
             <button
               className={"btn small " + (mode === "login" ? "" : "outline")}
               onClick={() => {
@@ -51,14 +51,12 @@ export default function Login({ googleEnabled, googleNotice }: { googleEnabled: 
             >
               Create account
             </button>
+            {googleEnabled && <GoogleSignInButton compact/>}
           </div>
           {googleEnabled && (
-            <div>
-              <GoogleSignInButton/>
-              <p className="fine">
-                By continuing, you agree to the <a href="/terms">Terms of Use</a> and acknowledge the <a href="/privacy">Privacy Policy</a>.
-              </p>
-            </div>
+            <p className="fine">
+              By continuing with Google, you agree to the <a href="/terms">Terms of Use</a> and acknowledge the <a href="/privacy">Privacy Policy</a>.
+            </p>
           )}
           {error && (
             <p className="alert" role="alert">

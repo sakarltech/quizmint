@@ -43,3 +43,28 @@ html{scroll-padding-top:32px}body{font-family:'Outfit',system-ui,-apple-system,B
 
 .arena-join-qr{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:12px}.arena-join-qr svg{display:block;max-width:100%;height:auto;background:#fff}.arena-join-qr small{font-size:12px;font-weight:600}
 .arena-suggest-name{display:inline-block;margin-top:10px}.arena-avatar-picker{border:0;padding:0;margin:22px 0 16px}.arena-avatar-picker legend{font-weight:600;margin-bottom:10px}.arena-avatar-options{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.arena-avatar-choice{position:relative;display:grid;place-items:center;width:48px;height:48px;border:2px solid #d6e3d8;border-radius:12px;background:#fff;font-size:26px;cursor:pointer}.arena-avatar-choice.selected{border-color:#116b55;background:#eaf7f2}.arena-avatar-choice:has(input:focus-visible){outline:3px solid #dcac45;outline-offset:2px}.arena-avatar-choice input{position:absolute;opacity:0;width:1px;height:1px}
+
+.login-actions {
+  margin-top: 26px;
+  gap: 8px;
+}
+
+.start-card .login-actions > .btn {
+  margin-top: 0;
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.btn.outline.google-signin {
+  background: #fff;
+  color: #1f1f1f;
+}
+
+.google-signin-icon {
+  flex: none;
+}
+
+.login-actions > .google-signin-error {
+  flex: 1 0 100%;
+  margin: 0;
+}
