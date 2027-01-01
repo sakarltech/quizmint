@@ -7,7 +7,7 @@
 .qm-pricing-switch button{min-height:48px;padding:10px 18px;border:0;border-radius:12px;background:transparent;font-weight:800;color:#4c425c}
 .qm-pricing-switch button[aria-pressed=true]{background:#7054c9;color:white}
 .qm-pricing-switch span{display:inline-block;padding:3px 6px;border-radius:7px;background:#ddf6e9;color:#116b55;font-size:.8rem;margin-left:5px}
-.qm-price-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.qm-price-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
 .qm-price-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:28px;background:white;border:1px solid #ded9e8;border-radius:22px;box-shadow:0 12px 35px #2d20400a}
 .qm-price-card:nth-child(2){border-top:5px solid #ffad72}
 .qm-price-card:first-child{border-top:5px solid #116b55}
@@ -33,7 +33,10 @@
 .qm-pricing-details summary{font-weight:800;cursor:pointer;min-height:28px}
 .qm-pricing-details details p{line-height:1.7;margin:14px 0 0}
 .qm-pricing-details>.fine{margin-top:24px}
+@media(min-width:1001px) and (max-width:1200px){.qm-price-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1000px){.qm-price-grid{grid-template-columns:1fr}.qm-price-card{padding:24px}.qm-price-card ul{flex:none}.qm-price-badge{align-self:flex-start}.qm-credit-options>div{flex-wrap:nowrap}}
 @media(max-width:480px){.qm-pricing-header{gap:14px;align-items:flex-start}.qm-pricing-header nav{gap:14px}.qm-pricing-header nav .btn{width:100%}.qm-price-card h2{font-size:2rem}.qm-credit-options>div{flex-wrap:wrap}}
 /* The extra pricing link uses the existing mobile menu on smaller tablets. */
 @media(min-width:751px) and (max-width:950px){.qm-home .qm-desktop-nav{display:none}.qm-home .qm-menu-toggle{display:grid}.qm-home .qm-mobile-nav{display:grid;margin:0 24px;padding:10px;border-radius:20px;border:1px solid var(--line);background:white;gap:3px}.qm-home .qm-mobile-nav>a{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;gap:20px;border-radius:12px}}
+
+.qm-price-current{display:inline-block;margin:0 0 10px;padding:5px 10px;border-radius:999px;background:#e2f4e9;color:#145f42;font-size:.8rem;font-weight:700}

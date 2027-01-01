@@ -28,6 +28,7 @@ export default function InternalDesign({
     toggle = useRef<HTMLButtonElement>(null);
   const workspace = [
     "/teacher",
+    "/dashboard",
     "/surveys",
     "/admin",
     "/admin/health",
@@ -103,7 +104,7 @@ export default function InternalDesign({
       href: library,
       label: admin ? "Admin dashboard" : "Dashboard",
       icon: LayoutDashboard,
-      active: path === "/teacher" || path === "/admin",
+      active: path === "/teacher" || path === "/dashboard" || path === "/admin",
     },
     {
       href: library + "?studio=create",
@@ -135,7 +136,7 @@ export default function InternalDesign({
       : []),
     {
       href: "/pricing",
-      label: "Pricing",
+      label: "Upgrade",
       icon: Sparkles,
       active: path === "/pricing",
     },

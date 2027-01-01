@@ -1,7 +1,8 @@
 "use client";
 import GoogleSignInButton from "../../components/google-signin-button";
 import Brand from "../../components/brand";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {handoverKind,handoverPath,handoverStorageKey} from "../../lib/organisation-handover";
 import { CheckCircle2 } from "lucide-react";
 export default function Login({ googleEnabled, googleNotice }: { googleEnabled: boolean; googleNotice?: string }) {
   const [mode, setMode] = useState<"login" | "register">("login"),
@@ -9,6 +10,11 @@ export default function Login({ googleEnabled, googleNotice }: { googleEnabled: 
     [password, setPassword] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(googleNotice || "");
+  function resumeHandover(kind:unknown):string|null {
+    if (!handoverKind(kind)) return null;
+    try {const stored=JSON.parse(sessionStorage.getItem(handoverStorageKey)||'null');const path=stored?.kind===kind?handoverPath(kind,stored.token):null;if(path)sessionStorage.removeItem(handoverStorageKey);return path;} catch {return null;}
+  }
+  useEffect(()=>{const resume=new URLSearchParams(window.location.search).get('resume');if(handoverKind(resume)){const path=resumeHandover(resume);window.location.replace(path||'/organisations');}},[]);
   return (
     <>
       <header className="header">
@@ -79,8 +85,9 @@ export default function Login({ googleEnabled, googleNotice }: { googleEnabled: 
                 const destination = new URLSearchParams(
                   window.location.search,
                 ).get("next");
+                const continuation=resumeHandover(destination);
                 window.location.assign(
-                  destination === "surveys"
+                  x.isAdmin ? "/admin" : continuation || (destination === "surveys"
                     ? "/surveys"
                     : destination === "admin"
                       ? "/admin"
@@ -92,7 +99,7 @@ export default function Login({ googleEnabled, googleNotice }: { googleEnabled: 
                             ? "/pricing"
                             : mode === "register"
                               ? "/profile?welcome=1"
-                              : "/teacher",
+                              : "/teacher"),
                 );
               } catch (e) {
                 setError((e as Error).message);

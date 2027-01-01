@@ -168,7 +168,7 @@ Enable Stripe's customer billing portal so customers can cancel and manage payme
 The success redirect never grants an entitlement; only a verified, idempotent webhook does.
 Payments remain disabled until both AI and payment secrets are configured.
 
-Prices (GBP): 50 credits £2.99; 200 £7.99; 500 £14.99; unlimited monthly £9.99 or annual £95.90.
+Prices (GBP): 50 credits £2.99; 200 £7.99; 500 £14.99; unlimited monthly £7.99 or annual £76.70.
 Prices are generated server-side; client amounts are ignored. The stated total is inclusive
 of any tax the business owes: tax registration/accounting must be configured with the
 merchant before live launch. This implementation does not add automatic tax on top.

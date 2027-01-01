@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('wrangler/package.json'))('esbuild');
+const bundle=await build({entryPoints:['lib/organisation-handover.ts'],bundle:true,platform:'node',format:'esm',write:false});
+const {handoverPath,handoverKind}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const token='a'.repeat(64);
+assert.equal(handoverPath('organisation-invite',token),'/organisations/invite#'+token);
+assert.equal(handoverPath('organisation-claim',token),'/organisations/claim#'+token);
+for(const kind of ['https://evil.test','//evil.test','organisation-invite?x=1',null])assert.equal(handoverPath(kind,token),null);
+for(const bad of ['',token+'x','G'.repeat(64),null])assert.equal(handoverPath('organisation-invite',bad),null);
+assert.equal(handoverKind('organisation-invite'),true);assert.equal(handoverKind('/teacher'),false);
+console.log('Organisation sign-in continuation accepts only valid local destinations and tokens.');

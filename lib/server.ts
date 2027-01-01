@@ -3,6 +3,7 @@ export function db() {if(!env.DB) throw new Error('Database unavailable'); retur
 export function response(data:unknown,status=200) {return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
 import {sameOrigin as checkOrigin} from './request-security.mjs';
 export function sameOrigin(req:Request) {const trusted=(env as any).QUIZMINT_RUNTIME==='namecheap'&&(env as any).APP_URL;return checkOrigin(req,trusted||undefined);}
+export function isAdminCreator(id:string) {return (env as any).QUIZMINT_RUNTIME==='namecheap' && typeof (env as any).QUIZMINT_ADMIN_USER_ID==='string' && !!(env as any).QUIZMINT_ADMIN_USER_ID && id===(env as any).QUIZMINT_ADMIN_USER_ID;}
 export async function administrator(req:Request):Promise<{id:string;email:string}|null> {
  if((env as any).QUIZMINT_RUNTIME==='namecheap'){
   // Pin an explicitly provisioned account id. Public registration with a chosen
@@ -11,7 +12,7 @@ export async function administrator(req:Request):Promise<{id:string;email:string
   if(typeof id!=='string'||!id)return null;
   const {creator}=await import('./accounts');
   const user=await creator(req.headers.get('cookie'));
-  return user?.id===id?{id:'admin:'+user.id,email:user.email}:null;
+  return user && isAdminCreator(user.id)?{id:'admin:'+user.id,email:user.email}:null;
  }
  const email=(env as any).QUIZ_TEACHER_EMAIL;
  return email&&req.headers.get('oai-authenticated-user-id')&&req.headers.get('oai-authenticated-user-email')?.toLowerCase()===email.toLowerCase()
