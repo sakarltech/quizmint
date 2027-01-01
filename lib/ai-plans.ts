@@ -1,4 +1,4 @@
-export const monthlyAmount=999;
+export const monthlyAmount=799;
 export const annualAmount=Math.round(monthlyAmount*12*0.8);
 export const plans = [
  {id:'starter',name:'50 question credits',questions:50,amount:299,mode:'payment',interval:null},

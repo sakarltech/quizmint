@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync} from 'node:fs';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('wrangler/package.json'))('esbuild');
+const sql=new DatabaseSync(':memory:');sql.exec(readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync('drizzle/'+f,'utf8')).join('\n').replaceAll('--> statement-breakpoint',''));
+class Statement{constructor(query){this.query=query;this.values=[];}bind(...v){this.values=v;return this;}async first(){return sql.prepare(this.query).get(...this.values)||null;}async run(){return sql.prepare(this.query).run(...this.values);}}
+globalThis.__pricingEnv={STRIPE_SECRET_KEY:'test-key',DB:{prepare:q=>new Statement(q)}};
+const plugin={name:'test-env',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'test'}));b.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export const env=globalThis.__pricingEnv',loader:'js'}));}};
+const bundle=await build({entryPoints:['app/api/ai/plan/route.ts'],bundle:true,platform:'node',format:'esm',write:false,plugins:[plugin]});const api=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const token='a'.repeat(64),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),x=>x.toString(16).padStart(2,'0')).join('');sql.prepare('INSERT INTO creator_users VALUES(?,?,?,?,?)').run('user','owner@example.test','hash','salt','now');sql.prepare('INSERT INTO creator_sessions VALUES(?,?,?)').run(hash,'user',Date.now()+60000);
+const req=()=>new Request('https://quizmint.test/api/ai/plan',{headers:{cookie:'__Host-quiz_session='+token}});
+assert.equal((await api.GET(new Request('https://quizmint.test/api/ai/plan'))).status,401);
+assert.deepEqual(await (await api.GET(req())).json(),{plans:[],known:true});
+sql.prepare('UPDATE ai_wallets SET subscription_end=?,customer=? WHERE user_id=?').run(Date.now()+86400000,'cus_test','user');
+const realFetch=globalThis.fetch;let pageCalls=0;
+globalThis.fetch=async(url)=>{assert.ok(String(url).includes('customer=cus_test'));pageCalls++;return Response.json({data:[{id:'sub_1',customer:'cus_test',status:'active',metadata:{user_id:'user',plan:'annual'},items:{data:[{current_period_end:Math.floor(Date.now()/1000)+3600}]}},{id:'sub_wrong',customer:'cus_test',status:'active',metadata:{user_id:'other',plan:'monthly'},current_period_end:Math.floor(Date.now()/1000)+3600}],has_more:false});};
+assert.deepEqual(await (await api.GET(req())).json(),{plans:['annual'],known:true});assert.equal(pageCalls,1);
+globalThis.fetch=async()=>Response.json({data:[],has_more:false});assert.deepEqual(await (await api.GET(req())).json(),{plans:[],known:false},'Unknown Stripe data does not guess a plan');
+globalThis.fetch=async()=>{throw Error('offline');};assert.deepEqual(await (await api.GET(req())).json(),{plans:[],known:false});
+globalThis.fetch=realFetch;sql.close();console.log('Pricing status identifies active subscriptions without guessing when Stripe is unavailable.');

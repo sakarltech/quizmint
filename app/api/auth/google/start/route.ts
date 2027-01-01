@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import * as oidc from 'openid-client';
 import { creator, throttle } from '../../../../../lib/accounts';
 import { clientIp, response, sameOrigin } from '../../../../../lib/server';
+import {handoverKind} from '../../../../../lib/organisation-handover';
 import { googleClient, googleCookieOptions, googleFlowCookie, googleSettings } from '../../../../../lib/google-signin';
 
 export async function POST(request: Request) {
@@ -13,7 +14,9 @@ export async function POST(request: Request) {
     if (!await throttle('google-signin:' + clientIp(request), 60)) {
       return response({ error: 'Too many attempts. Try again later.' }, 429);
     }
-    const linking = new URL(request.url).searchParams.get('mode') === 'link';
+    const params=new URL(request.url).searchParams;
+    const linking = params.get('mode') === 'link';
+    const next=params.get('next');
     const user = linking ? await creator(request.headers.get('cookie')) : null;
     if (linking && !user) return response({ error: 'Sign in before connecting Google.' }, 401);
 
@@ -32,7 +35,7 @@ export async function POST(request: Request) {
     });
     const result = NextResponse.json({ url: url.href }, { headers: { 'Cache-Control': 'no-store' } });
     result.cookies.set(googleFlowCookie, JSON.stringify({
-      verifier, state, nonce, linkUserId: user?.id, expires: Date.now() + 600000,
+      verifier, state, nonce, linkUserId: user?.id, next: !linking&&(handoverKind(next)||next==='pricing')?next:undefined, expires: Date.now() + 600000,
     }), { ...googleCookieOptions, maxAge: 600 });
     return result;
   } catch {

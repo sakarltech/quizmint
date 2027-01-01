@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import {handoverKind} from '../lib/organisation-handover';
 
 export default function GoogleSignInButton({ link = false, compact = false }: { link?: boolean; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -10,7 +11,9 @@ export default function GoogleSignInButton({ link = false, compact = false }: { 
     setBusy(true);
     setError('');
     try {
-      const response = await fetch('/api/auth/google/start' + (link ? '?mode=link' : ''), { method: 'POST' });
+      const next=new URLSearchParams(window.location.search).get('next');
+      const query=link?'?mode=link':(handoverKind(next)||next==='pricing')?'?next='+next:'';
+      const response = await fetch('/api/auth/google/start' + query, { method: 'POST' });
       const data = await response.json() as { url?: string; error?: string };
       if (!response.ok || !data.url) throw new Error(data.error || "Google sign-in could not start.");
       window.location.assign(data.url);
