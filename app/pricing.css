@@ -22,7 +22,10 @@
 .qm-price-card li svg{width:18px;height:18px;flex:none;color:#116b55;margin-top:3px}
 .qm-price-card>.btn{width:100%;white-space:normal;text-align:center;min-height:48px}
 .qm-price-featured{border:2px solid #7054c9;background:linear-gradient(180deg,#f6f3ff,white 45%);box-shadow:0 12px 35px #7054c91a}
-.qm-price-badge{align-self:flex-end;color:#5136a5;background:#eee9fc;border-radius:10px;padding:6px 10px;font-size:.8rem;font-weight:800;margin-bottom:15px}
+.qm-price-labels{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:15px}
+.qm-price-badge,.qm-price-current{display:inline-block;border-radius:999px;padding:5px 10px;font-size:.8rem;font-weight:800}
+.qm-price-badge{color:#5136a5;background:#eee9fc}
+.qm-price-current{background:#116b55;color:#fff}
 .qm-price-card .qm-billing-note{font-size:.9rem;color:#5136a5;font-weight:700}
 .qm-credit-options{width:100%;display:grid;gap:12px}
 .qm-credit-options>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid #e9e4ef;flex-wrap:wrap}
@@ -34,9 +37,7 @@
 .qm-pricing-details details p{line-height:1.7;margin:14px 0 0}
 .qm-pricing-details>.fine{margin-top:24px}
 @media(min-width:1001px) and (max-width:1200px){.qm-price-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:1000px){.qm-price-grid{grid-template-columns:1fr}.qm-price-card{padding:24px}.qm-price-card ul{flex:none}.qm-price-badge{align-self:flex-start}.qm-credit-options>div{flex-wrap:nowrap}}
+@media(max-width:1000px){.qm-price-grid{grid-template-columns:1fr}.qm-price-card{padding:24px}.qm-price-card ul{flex:none}.qm-credit-options>div{flex-wrap:nowrap}}
 @media(max-width:480px){.qm-pricing-header{gap:14px;align-items:flex-start}.qm-pricing-header nav{gap:14px}.qm-pricing-header nav .btn{width:100%}.qm-price-card h2{font-size:2rem}.qm-credit-options>div{flex-wrap:wrap}}
 /* The extra pricing link uses the existing mobile menu on smaller tablets. */
 @media(min-width:751px) and (max-width:950px){.qm-home .qm-desktop-nav{display:none}.qm-home .qm-menu-toggle{display:grid}.qm-home .qm-mobile-nav{display:grid;margin:0 24px;padding:10px;border-radius:20px;border:1px solid var(--line);background:white;gap:3px}.qm-home .qm-mobile-nav>a{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;gap:20px;border-radius:12px}}
-
-.qm-price-current{display:inline-block;margin:0 0 10px;padding:5px 10px;border-radius:999px;background:#e2f4e9;color:#145f42;font-size:.8rem;font-weight:700}
