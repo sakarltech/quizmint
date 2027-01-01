@@ -1,0 +1,16 @@
+'use client';
+import {useEffect,useState} from 'react';
+import Brand from '../../../components/brand';
+type Pending={id:string;name:string;email:string;expires:number};
+async function request<T>(method:string,data?:object):Promise<T>{const r=await fetch('/api/admin/organisations',{method,...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});const body=await r.json() as T & {error?:string};if(!r.ok)throw Error(body.error||'Unable to complete request.');return body;}
+export default function Provision(){
+ const [name,setName]=useState(''),[email,setEmail]=useState(''),[pending,setPending]=useState<Pending[]>([]),[link,setLink]=useState(''),[linkFor,setLinkFor]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ useEffect(()=>{let active=true;request<{pending:Pending[]}>('GET').then(x=>{if(active)setPending(x.pending);}).catch(e=>{if(active)setError(e.message);});return ()=>{active=false;};},[]);
+ async function run(action:()=>Promise<void>){setBusy(true);setError('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Unable to complete request.');}finally{setBusy(false);}}
+ async function refresh(){setPending((await request<{pending:Pending[]}>('GET')).pending);}
+ function show(secret:string,organisation:string,owner:string){setLink(window.location.origin+'/organisations/claim#'+secret);setLinkFor(organisation+' — '+owner);}
+ return <><header className="header"><Brand/><a className="text-link" href="/admin">Back to admin</a></header><main className="dashboard"><div className="page-heading"><div><span className="eyebrow">QUIZMINT ADMIN</span><h1>Provision organisations</h1><p>Create an organisation for its designated owner.</p></div></div>{error&&<p className="alert" role="alert">{error}</p>}
+ <section className="editor-card"><h2>New organisation</h2><form onSubmit={e=>{e.preventDefault();void run(async()=>{const result=await request<{token:string}>('POST',{name,email});show(result.token,name,email);setName('');setEmail('');await refresh();});}}><label>Organisation name<input required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label><label>Owner email<input type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label><button className="btn" disabled={busy}>Create organisation</button></form></section>
+ {link&&<section className="notice"><h2>Claim link</h2><p><strong>{linkFor}</strong></p><p>Send this link privately to the designated owner. They must sign in with the specified email. The link expires after seven days and works once.</p><label>One-time link<input readOnly value={link} onFocus={e=>e.currentTarget.select()}/></label></section>}
+ <section className="editor-card"><h2>Awaiting handover</h2><p className="fine">Showing up to 100 pending organisations. Creating a replacement link invalidates the previous one.</p>{pending.length===0?<p>No pending handovers.</p>:<ul>{pending.map(item=><li key={item.id}>{item.name} · {item.email} · expires {new Date(Number(item.expires)).toLocaleDateString('en-GB')} <button className="text-link" disabled={busy} onClick={()=>void run(async()=>{const result=await request<{token:string}>('PATCH',{id:item.id});show(result.token,item.name,item.email);await refresh();})}>Create replacement link</button></li>)}</ul>}</section></main></>;
+}

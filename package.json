@@ -18,6 +18,8 @@
     "test:namecheap-startup": "node --test tests/namecheap-startup.cjs",
     "db:check:namecheap": "node --env-file-if-exists=.env.namecheap scripts/check-namecheap-db.mjs",
     "test:namecheap-db": "node --test tests/namecheap-db.mjs",
+    "db:migrate:organisations:namecheap": "node --env-file-if-exists=.env.namecheap scripts/migrate-namecheap-organisations.mjs",
+    "test:organisations": "node tests/organisations.mjs && node --test tests/namecheap-organisations.mjs && node tests/namecheap-classes.mjs",
     "db:migrate:surveys:namecheap": "node --env-file-if-exists=.env.namecheap scripts/migrate-namecheap-surveys.mjs",
     "db:migrate:google:namecheap": "node --env-file-if-exists=.env.namecheap scripts/migrate-namecheap-google.mjs",
     "db:setup:namecheap": "node --env-file-if-exists=.env.namecheap scripts/setup-namecheap-db.mjs",

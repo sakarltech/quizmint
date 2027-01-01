@@ -1,0 +1,34 @@
+import {env} from 'cloudflare:workers';
+import {db} from './server';
+import {classAccess} from './class-access.mjs';
+type Assignment={id:string;class_id:string;title:string;due_at:number|null;created:number;total:number;completed:number};
+type Recipient={id:string;name:string;email:string;delivery:string;token_expires:number;submitted_at:number|null;result:string|null};
+type LearnerAssignment={id:string;title:string;questions:string;due_at:number|null;result:string|null};
+export interface AssignmentStore{
+ create(id:string,classId:string,quizId:string,user:string,due:number|null,now:number):Promise<boolean>;
+ list(classId:string,user:string):Promise<Assignment[]>;
+ remove(id:string,user:string):Promise<boolean>;
+ recipients(id:string,user:string):Promise<Recipient[]>;
+ beginSend(id:string,user:string,hash:string,now:number):Promise<{email:string;name:string;title:string}|null>;
+ finishSend(id:string,hash:string,success:boolean):Promise<void>;
+ learner(hash:string):Promise<LearnerAssignment|null>;
+ submit(hash:string,result:string,now:number):Promise<boolean>;
+ report(org:string,user:string):Promise<{members:number;quizzes:number;classes:number;assignments:number;assigned:number;completed:number;average:number|null}|null>;
+}
+const changed=(r:{meta?:{changes?:number};changes?:number})=>Number(r.meta?.changes??r.changes??0)>0;
+const worker:AssignmentStore={
+ async create(id,classId,quizId,user,due,now){const results=await db().batch([
+  db().prepare(`INSERT INTO class_assignments(id,class_id,quiz_id,title,questions,due_at,created) SELECT ?,c.id,q.id,q.title,q.questions,?,? FROM organisation_classes c JOIN organisation_quizzes oq ON oq.organisation_id=c.organisation_id JOIN quizzes q ON q.id=oq.quiz_id WHERE c.id=? AND q.id=? AND q.owner_id=? AND q.active=1 AND q.time_limit_minutes=0 AND ${classAccess('c')} AND EXISTS(SELECT 1 FROM class_learners l WHERE l.class_id=c.id) AND (SELECT COUNT(*) FROM class_assignments WHERE class_id=c.id)<100`).bind(id,due,now,classId,quizId,user,user),
+  db().prepare("INSERT INTO assignment_recipients(id,assignment_id,learner_id,name,email) SELECT lower(hex(randomblob(16))),a.id,l.id,l.name,l.email FROM class_assignments a JOIN class_learners l ON l.class_id=a.class_id WHERE a.id=?").bind(id),
+ ]);return changed(results[0]);},
+ async remove(id,user){return changed(await db().prepare(`DELETE FROM class_assignments WHERE id=? AND EXISTS(SELECT 1 FROM organisation_classes c WHERE c.id=class_assignments.class_id AND ${classAccess('c')})`).bind(id,user).run());},
+ async list(classId,user){return (await db().prepare(`SELECT a.id,a.class_id,a.title,a.due_at,a.created,(SELECT COUNT(*) FROM assignment_recipients r WHERE r.assignment_id=a.id) total,(SELECT COUNT(*) FROM assignment_recipients r WHERE r.assignment_id=a.id AND r.submitted_at IS NOT NULL) completed FROM class_assignments a JOIN organisation_classes c ON c.id=a.class_id WHERE c.id=? AND ${classAccess('c')} ORDER BY a.created DESC LIMIT 100`).bind(classId,user).all<Assignment>()).results;},
+ async recipients(id,user){return (await db().prepare(`SELECT r.id,r.name,r.email,r.delivery,r.token_expires,r.submitted_at,r.result FROM assignment_recipients r JOIN class_assignments a ON a.id=r.assignment_id JOIN organisation_classes c ON c.id=a.class_id WHERE a.id=? AND ${classAccess('c')} ORDER BY r.name,r.email LIMIT 500`).bind(id,user).all<Recipient>()).results;},
+ async beginSend(id,user,hash,now){const result=await db().prepare(`UPDATE assignment_recipients SET token_hash=?,token_expires=?,delivery='sending',send_lock_until=? WHERE id=? AND submitted_at IS NULL AND send_lock_until<=? AND EXISTS(SELECT 1 FROM class_assignments a JOIN organisation_classes c ON c.id=a.class_id JOIN quizzes q ON q.id=a.quiz_id AND q.active=1 WHERE a.id=assignment_recipients.assignment_id AND ${classAccess('c')})`).bind(hash,now+30*86400000,now+60000,id,now,user).run();if(!changed(result))return null;return db().prepare(`SELECT r.email,r.name,a.title FROM assignment_recipients r JOIN class_assignments a ON a.id=r.assignment_id JOIN organisation_classes c ON c.id=a.class_id WHERE r.id=? AND r.token_hash=? AND ${classAccess('c')}`).bind(id,hash,user).first<{email:string;name:string;title:string}>();},
+ async finishSend(id,hash,success){await db().prepare("UPDATE assignment_recipients SET delivery=?,send_lock_until=0,token_hash=CASE WHEN ?=1 THEN token_hash ELSE NULL END WHERE id=? AND token_hash=? AND submitted_at IS NULL").bind(success?'sent':'failed',success?1:0,id,hash).run();},
+ learner(hash){return db().prepare('SELECT r.id,a.title,a.questions,a.due_at,r.result FROM assignment_recipients r JOIN class_assignments a ON a.id=r.assignment_id JOIN quizzes q ON q.id=a.quiz_id AND q.active=1 WHERE r.token_hash=? AND r.token_expires>?').bind(hash,Date.now()).first<LearnerAssignment>();},
+ async submit(hash,result,now){return changed(await db().prepare('UPDATE assignment_recipients SET result=?,submitted_at=?,send_lock_until=0 WHERE token_hash=? AND token_expires>? AND submitted_at IS NULL AND EXISTS(SELECT 1 FROM class_assignments a JOIN quizzes q ON q.id=a.quiz_id AND q.active=1 WHERE a.id=assignment_recipients.assignment_id)').bind(result,now,hash,now).run());},
+ async report(org,user){return db().prepare(`SELECT (SELECT COUNT(*) FROM organisation_members WHERE organisation_id=?) members,(SELECT COUNT(*) FROM organisation_quizzes WHERE organisation_id=?) quizzes,(SELECT COUNT(*) FROM organisation_classes WHERE organisation_id=?) classes,(SELECT COUNT(*) FROM class_assignments a JOIN organisation_classes c ON c.id=a.class_id WHERE c.organisation_id=?) assignments,(SELECT COUNT(*) FROM assignment_recipients r JOIN class_assignments a ON a.id=r.assignment_id JOIN organisation_classes c ON c.id=a.class_id WHERE c.organisation_id=?) assigned,(SELECT COUNT(*) FROM assignment_recipients r JOIN class_assignments a ON a.id=r.assignment_id JOIN organisation_classes c ON c.id=a.class_id WHERE c.organisation_id=? AND r.submitted_at IS NOT NULL) completed,(SELECT AVG(100.0*json_extract(r.result,'$.score')/NULLIF(json_extract(r.result,'$.total'),0)) FROM assignment_recipients r JOIN class_assignments a ON a.id=r.assignment_id JOIN organisation_classes c ON c.id=a.class_id WHERE c.organisation_id=? AND r.submitted_at IS NOT NULL) average WHERE EXISTS(SELECT 1 FROM organisation_members WHERE organisation_id=? AND user_id=? AND role IN ('owner','admin'))`).bind(org,org,org,org,org,org,org,org,user).first();},
+};
+let maria:Promise<AssignmentStore>|undefined;
+export function assignmentStore():Promise<AssignmentStore>{if((env as unknown as {QUIZMINT_RUNTIME?:string}).QUIZMINT_RUNTIME!=='namecheap')return Promise.resolve(worker);if(!maria)maria=Promise.all([import('../db/namecheap.mjs'),import('../db/namecheap-assignments.mjs')]).then(async([database,repo])=>repo.assignmentRepository(await database.namecheapDatabase()) as AssignmentStore).catch(e=>{maria=undefined;throw e;});return maria;}

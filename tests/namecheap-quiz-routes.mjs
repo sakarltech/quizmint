@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('wrangler/package.json'))('esbuild');
 const sql = new DatabaseSync(':memory:');
 for (const file of readdirSync('drizzle').filter(f => f.endsWith('.sql')).sort()) sql.exec(readFileSync('drizzle/' + file, 'utf8'));
+sql.exec('ALTER TABLE creator_users ADD COLUMN suspended_at INTEGER');
 let failDelete = false, queryCount = 0;
 const execute = async (query, values = []) => {
   queryCount++;
@@ -16,7 +17,7 @@ const execute = async (query, values = []) => {
     assert.doesNotMatch(mapped, /\b(quizzes|attempts|quiz_sessions|public_quizzes)\b/);
   }
   if (failDelete && query.startsWith('DELETE FROM public_quizzes')) throw Error('Synthetic delete failure');
-  const adapted = query.replace(/ FOR UPDATE$/, '').replace(/ ON DUPLICATE KEY UPDATE id=id$/, ' ON CONFLICT(id) DO NOTHING');
+  const adapted = query.replace(/^UPDATE quizzes q /, 'UPDATE quizzes AS q ').replace(/ FOR UPDATE$/, '').replace(/ ON DUPLICATE KEY UPDATE id=id$/, ' ON CONFLICT(id) DO NOTHING');
   const statement = sql.prepare(adapted);
   return /^(SELECT|WITH)/.test(query) ? [statement.all(...values)] : [statement.run(...values)];
 };
@@ -36,7 +37,7 @@ try {
   const root = 'https://quizmint.test';
   const hash = value => createHash('sha256').update(value).digest('hex');
   for (const [id, token] of [['owner', 'a'.repeat(64)], ['other', 'b'.repeat(64)]]) {
-    sql.prepare('INSERT INTO creator_users VALUES(?,?,?,?,?)').run(id, id + '@example.test', 'hash', 'salt', 'now');
+    sql.prepare('INSERT INTO creator_users(id,email,password_hash,salt,created) VALUES(?,?,?,?,?)').run(id, id + '@example.test', 'hash', 'salt', 'now');
     sql.prepare('INSERT INTO creator_sessions VALUES(?,?,?)').run(hash(token), id, Date.now() + 60000);
   }
   const req = (path, method = 'GET', data, token = 'a'.repeat(64), origin = root) => new Request(root + path, { method, headers: { Origin: origin, 'Content-Type': 'application/json', ...(token ? { Cookie: '__Host-quiz_session=' + token } : {}) }, ...(data ? { body: JSON.stringify(data) } : {}) });
@@ -76,6 +77,19 @@ try {
   assert.equal((await teacher.DELETE(req('/api/teacher?id=' + id, 'DELETE'))).status, 200);
   assert.equal(sql.prepare('SELECT count(*) AS n FROM attempts').get().n, 0);
   assert.equal(sql.prepare('SELECT count(*) AS n FROM quizzes').get().n, 0);
+  const orgId='c'.repeat(32);
+  sql.prepare('INSERT INTO organisations(id,name,created) VALUES(?,?,?)').run(orgId,'School',Date.now());
+  sql.prepare("INSERT INTO organisation_members(organisation_id,user_id,role,joined) VALUES(?,?,'teacher',?)").run(orgId,'owner',Date.now());
+  assert.equal((await teacher.POST(req('/api/teacher','POST',{...draft,organisationId:orgId},'b'.repeat(64)))).status,403);
+  const orgCreated=await teacher.POST(req('/api/teacher','POST',{...draft,organisationId:orgId}));
+  assert.equal(orgCreated.status,201,await orgCreated.clone().text());const orgQuiz=(await orgCreated.json()).id;
+  sql.prepare("INSERT INTO organisation_members(organisation_id,user_id,role,joined) VALUES(?,?,'owner',?)").run(orgId,'other',Date.now());
+  const managerList=await (await teacher.GET(req('/api/teacher','GET',undefined,'b'.repeat(64)))).json();assert.ok(managerList.quizzes.some(q=>q.id===orgQuiz&&!q.canViewResults));
+  assert.equal((await teacher.GET(req('/api/teacher?results='+orgQuiz,'GET',undefined,'b'.repeat(64)))).status,403);
+  sql.prepare('DELETE FROM organisation_members WHERE organisation_id=? AND user_id=?').run(orgId,'owner');
+  assert.equal((await teacher.GET(req('/api/teacher?results='+orgQuiz))).status,404);
+  assert.equal((await teacher.DELETE(req('/api/teacher?id='+orgQuiz,'DELETE'))).status,404);
+  assert.equal((await teacher.DELETE(req('/api/teacher?id='+orgQuiz,'DELETE',undefined,'b'.repeat(64)))).status,200);
   assert.ok(queryCount > 0);
   console.log('Namecheap quiz route checks passed: ownership, saving, hidden answers, grading, retry deduplication, results, closed quizzes and transactional deletion. No D1 access.');
 } finally {

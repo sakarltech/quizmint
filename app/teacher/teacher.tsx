@@ -53,7 +53,10 @@ export default function Teacher({
 }) {
   const [ready, setReady] = useState(false),
     [quizzes, setQuizzes] = useState<any[]>([]),
-    [attempts, setAttempts] = useState<any[]>([]);
+    [attempts, setAttempts] = useState<any[]>([]),
+    [insights, setInsights] = useState<any[]>([]),
+    [organisations, setOrganisations] = useState<{id:string;name:string}[]>([]),
+    [organisationId, setOrganisationId] = useState('');
   const [view, setView] = useState<View>("list"),
     [showPreview, setShowPreview] = useState(false),
     [selected, setSelected] = useState<any>(null),
@@ -100,8 +103,10 @@ export default function Teacher({
       setQuizzes(x.quizzes);
       setReady(true);
       if (!adminMode) {
-        const r = await fetch("/api/profile");
+        const [r, orgResponse] = await Promise.all([fetch("/api/profile"), fetch("/api/organisations")]);
         if (r.ok) setCreatorProfile(await r.json());
+        if (orgResponse.ok) setOrganisations((await orgResponse.json() as {organisations:{id:string;name:string}[]}).organisations);
+        else setOrganisations([]);
       }
     } catch (e) {
       setError((e as Error).message);
@@ -123,6 +128,7 @@ export default function Teacher({
   }
   function openCreation(mode?: "manual" | "ai") {
     setDraft(emptyQuiz());
+    setOrganisationId('');
     setShowPreview(false);
     setShowAI(false);
     setShowImport(false);
@@ -153,6 +159,7 @@ export default function Teacher({
       const x = await api("/api/teacher?results=" + q.id);
       setSelected(q);
       setAttempts(x.attempts);
+      setInsights(x.questionInsights || []);
       setView("results");
     });
   }
@@ -208,6 +215,7 @@ export default function Teacher({
         <div className="row">
           {adminMode && (
             <>
+              <a className="text-link" href="/admin/organisations">Organisations</a>
               <a className="text-link" href="/admin/users">
                 Accounts
               </a>
@@ -216,6 +224,7 @@ export default function Teacher({
               </a>
             </>
           )}
+          {!adminMode && <a className="text-link" href="/organisations">Organisations</a>}
           {!adminMode && (
             <a className="text-link" href="/profile">
               {creatorProfile?.profile?.name || "My profile"}
@@ -441,6 +450,7 @@ export default function Teacher({
                         </span>
                       </div>
                       <h2>{q.title}</h2>
+                      {q.organisation_name && <p className="fine">Organisation: {q.organisation_name}</p>}
                       <p className="muted clamp">{q.description}</p>
                       <div className="card-metrics">
                         <span>{q.questions.length} questions</span>
@@ -450,7 +460,7 @@ export default function Teacher({
                         <button className="btn small" onClick={() => copy(q)}>
                           <Copy size={15} /> Copy participant link
                         </button>
-                        <a
+                        {!q.organisation_id && <a
                           className="btn small outline"
                           href={
                             "/arena?quiz=" +
@@ -459,14 +469,14 @@ export default function Teacher({
                           }
                         >
                           Host live
-                        </a>
-                        <button
+                        </a>}
+                        {q.canViewResults !== false && <button
                           className="btn small outline"
                           disabled={busy}
                           onClick={() => results(q)}
                         >
                           <BarChart3 size={16} /> Results
-                        </button>
+                        </button>}
                       </div>
                       <div className="card-bottom">
                         <a
@@ -640,7 +650,7 @@ export default function Teacher({
                   action(async () => {
                     await api("/api/teacher", {
                       method: "POST",
-                      body: JSON.stringify(draft),
+                      body: JSON.stringify({...draft,organisationId:organisationId||null}),
                     });
                     await login();
                     setView("list");
@@ -651,6 +661,7 @@ export default function Teacher({
                 }}
               >
                 <section className="editor-card">
+                  {!adminMode && organisations.length > 0 && <label>Save quiz to<select className="workspace-select" value={organisationId} onChange={e=>setOrganisationId(e.target.value)}><option value="">Personal workspace</option>{organisations.map(org=><option key={org.id} value={org.id}>{org.name}</option>)}</select><span className="fine">Organisation quizzes stay with the organisation if you leave. Organisation owners and admins can manage them; individual learner results remain with the creator.</span></label>}
                   <div className="two-fields">
                     <label>
                       Quiz title
@@ -888,6 +899,11 @@ export default function Teacher({
                 <Download size={17} /> Export this page
               </button>
             </div>
+            {insights.length > 0 && <section className="editor-card">
+              <h2>Questions to review</h2>
+              <p className="fine">Based on submissions on this page. Edited question versions are counted separately.</p>
+              <ol>{insights.map((item, index) => <li key={index}>{item.prompt} — {item.incorrect} of {item.responses} incorrect ({Math.round(item.incorrect / item.responses * 100)}%)</li>)}</ol>
+            </section>}
             <div className="table-card">
               <table>
                 <thead>

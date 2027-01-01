@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import './colour-refresh.css';
+import './enterprise-home.css';
 import './mint-accessibility.css';
 import './legal.css';
 import './internal-design.css';
