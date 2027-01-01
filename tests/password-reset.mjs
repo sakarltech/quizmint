@@ -10,6 +10,7 @@ globalThis.__resetEnv={DB:{prepare:q=>new Statement(q),batch:async qs=>{sql.exec
 const namecheap=process.env.QUIZMINT_RESET_TEST_RUNTIME==='namecheap';
 let waiting=Promise.resolve();
 if(namecheap){
+ sql.exec('ALTER TABLE creator_users ADD COLUMN suspended_at INTEGER');
  globalThis.__resetEnv.QUIZMINT_RUNTIME='namecheap';
  globalThis.__resetEnv.DB={prepare(){throw Error('D1 must not be used.');}};
  const execute=async(query,values=[])=>{
@@ -20,7 +21,7 @@ if(namecheap){
   const statement=sql.prepare(adapted);
   if(query.startsWith('SELECT')){
    const rows=statement.all(...values);
-   if(staleLogin&&query==='SELECT id,email,password_hash,salt,created FROM creator_users WHERE email=?'&&values[0]==='stale@example.test'){
+   if(staleLogin&&query==='SELECT id,email,password_hash,salt,created,suspended_at FROM creator_users WHERE email=?'&&values[0]==='stale@example.test'){
     sql.prepare('UPDATE creator_users SET password_hash=?,salt=? WHERE id=?').run('f'.repeat(64),'changed-during-login',rows[0].id);staleLogin=false;
    }
    return [rows];

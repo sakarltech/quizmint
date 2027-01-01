@@ -1,38 +1,44 @@
 import { transaction } from './namecheap.mjs';
+import {quizAccess,quizAccessArgs} from '../lib/quiz-access.mjs';
 
 export function quizRepository(pool) {
   return {
     async get(id) {
-      const [rows] = await pool.execute('SELECT * FROM quizzes WHERE id=?', [id]);
+      const [rows] = await pool.execute('SELECT q.*,(SELECT organisation_id FROM organisation_quizzes WHERE quiz_id=q.id) organisation_id FROM quizzes q WHERE q.id=?', [id]);
       return rows[0] ?? null;
     },
     async owns(id, owner) {
-      const [rows] = await pool.execute('SELECT id FROM quizzes WHERE id=? AND (?=1 OR owner_id=?)', [id, owner.isAdmin ? 1 : 0, owner.id]);
+      const [rows] = await pool.execute(`SELECT q.id FROM quizzes q WHERE q.id=? AND ${quizAccess('q')}`, [id,...quizAccessArgs(owner)]);
       return rows.length > 0;
     },
     async list(owner, offset) {
-      const filter = owner.isAdmin ? '1' : 'q.owner_id=?';
-      const bindings = owner.isAdmin ? [] : [owner.id];
-      const [rows] = await pool.execute(`WITH page AS (SELECT q.* FROM quizzes q WHERE ${filter} ORDER BY q.created DESC,q.id DESC LIMIT 26 OFFSET ?) SELECT q.*,(SELECT COUNT(*) FROM attempts a WHERE a.quiz_id=q.id) submissions,(SELECT AVG(100.0*a.score/a.total) FROM attempts a WHERE a.quiz_id=q.id) average,COALESCE((SELECT published FROM public_quizzes p WHERE p.id=q.id),0) libraryPublished FROM page q ORDER BY q.created DESC,q.id DESC`, [...bindings, offset]);
+      const filter = quizAccess('q');
+      const bindings = quizAccessArgs(owner);
+      const [rows] = await pool.execute(`WITH page AS (SELECT q.* FROM quizzes q WHERE ${filter} ORDER BY q.created DESC,q.id DESC LIMIT 26 OFFSET ?) SELECT q.*,(SELECT o.name FROM organisation_quizzes oq JOIN organisations o ON o.id=oq.organisation_id WHERE oq.quiz_id=q.id) organisation_name,(SELECT organisation_id FROM organisation_quizzes WHERE quiz_id=q.id) organisation_id,(SELECT COUNT(*) FROM attempts a WHERE a.quiz_id=q.id) submissions,(SELECT AVG(100.0*a.score/a.total) FROM attempts a WHERE a.quiz_id=q.id) average,COALESCE((SELECT published FROM public_quizzes p WHERE p.id=q.id),0) libraryPublished FROM page q ORDER BY q.created DESC,q.id DESC`, [...bindings, offset]);
       // MySQL DECIMAL aggregate values may arrive as strings; preserve API numbers.
       return rows.map(row => ({ ...row, submissions: Number(row.submissions), average: row.average === null ? null : Number(row.average) }));
     },
-    async attempts(id, offset) {
-      const [rows] = await pool.execute('SELECT id,student,score,total,created FROM attempts WHERE quiz_id=? ORDER BY created DESC,id DESC LIMIT 101 OFFSET ?', [id, offset]);
+    async attempts(id, offset, owner) {
+      const [rows] = await pool.execute(`SELECT a.id,a.student,a.score,a.total,a.created,a.result FROM attempts a JOIN quizzes q ON q.id=a.quiz_id WHERE a.quiz_id=? AND ${quizAccess('q')} AND (?=1 OR q.owner_id=?) ORDER BY a.created DESC,a.id DESC LIMIT 101 OFFSET ?`, [id,...quizAccessArgs(owner),owner.isAdmin?1:0,owner.id,offset]);
       return rows;
     },
-    async create({ id, quiz, ownerId, created }) {
-      await pool.execute('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes) VALUES(?,?,?,?,?,?,?,?)', [id, quiz.title, quiz.subject, quiz.description, JSON.stringify(quiz.questions), created, ownerId, quiz.timeLimitMinutes]);
+    async create({ id, quiz, ownerId, created, organisationId }) {
+      const values=[id,quiz.title,quiz.subject,quiz.description,JSON.stringify(quiz.questions),created,ownerId,quiz.timeLimitMinutes];
+      if(!organisationId){await pool.execute('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes) VALUES(?,?,?,?,?,?,?,?)',values);return true;}
+      return transaction(pool,async connection=>{const [org]=await connection.execute('SELECT id FROM organisations WHERE id=? FOR UPDATE',[organisationId]);if(!org.length)return false;const [members]=await connection.execute('SELECT user_id FROM organisation_members WHERE organisation_id=? AND user_id=? FOR UPDATE',[organisationId,ownerId]);if(!members.length)return false;await connection.execute('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes) VALUES(?,?,?,?,?,?,?,?)',values);await connection.execute('INSERT INTO organisation_quizzes(quiz_id,organisation_id) VALUES(?,?)',[id,organisationId]);return true;});
     },
     async setActive(id, active, owner) {
-      await pool.execute('UPDATE quizzes SET active=? WHERE id=? AND (?=1 OR owner_id=?)', [active ? 1 : 0, id, owner.isAdmin ? 1 : 0, owner.id]);
+      await pool.execute(`UPDATE quizzes q SET active=? WHERE q.id=? AND ${quizAccess('q')}`, [active ? 1 : 0,id,...quizAccessArgs(owner)]);
     },
     async remove(id, owner) {
       return transaction(pool, async connection => {
-        const [rows] = await connection.execute('SELECT id FROM quizzes WHERE id=? AND (?=1 OR owner_id=?) FOR UPDATE', [id, owner.isAdmin ? 1 : 0, owner.id]);
+        const [org]=await connection.execute('SELECT organisation_id FROM organisation_quizzes WHERE quiz_id=?',[id]);
+        if(org.length)await connection.execute('SELECT id FROM organisations WHERE id=? FOR UPDATE',[org[0].organisation_id]);
+        const [rows] = await connection.execute(`SELECT q.id FROM quizzes q WHERE q.id=? AND ${quizAccess('q')} FOR UPDATE`, [id,...quizAccessArgs(owner)]);
         if (!rows.length) return false;
         for (const table of ['attempts', 'quiz_sessions']) await connection.execute(`DELETE FROM ${table} WHERE quiz_id=?`, [id]);
         await connection.execute('DELETE FROM public_quizzes WHERE id=?', [id]);
+        await connection.execute('DELETE FROM organisation_quizzes WHERE quiz_id=?',[id]);
         await connection.execute('DELETE FROM quizzes WHERE id=?', [id]);
         return true;
       });

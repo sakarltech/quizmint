@@ -7,13 +7,14 @@ const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('wrangler/package.json'))('esbuild');
 const sql = new DatabaseSync(':memory:');
 for (const file of readdirSync('drizzle').filter(f => f.endsWith('.sql')).sort()) sql.exec(readFileSync('drizzle/' + file, 'utf8'));
+sql.exec('ALTER TABLE creator_users ADD COLUMN suspended_at INTEGER');
 sql.function('JSON_UNQUOTE', value => value);
 sql.function('JSON_LENGTH', value => JSON.parse(value).length);
 sql.function('CONCAT_WS', { varargs: true }, (separator, ...values) => values.join(separator));
 let failCounter = false;
 const execute = async (query, values = []) => {
   if (failCounter && query.startsWith('UPDATE public_quizzes SET copies=')) throw Error('Synthetic counter failure');
-  const adapted = query.replace(/ FOR UPDATE$/, '')
+  const adapted = query.replace(/^UPDATE quizzes q /, 'UPDATE quizzes AS q ').replace(/ FOR UPDATE$/, '')
     .replace(/ ON DUPLICATE KEY UPDATE `key`=VALUES\(`key`\)$/, ' ON CONFLICT(`key`) DO NOTHING')
     .replace(/ ON DUPLICATE KEY UPDATE title=VALUES\(title\),subject=VALUES\(subject\),quiz=VALUES\(quiz\),published=1$/, ' ON CONFLICT(id) DO UPDATE SET title=excluded.title,subject=excluded.subject,quiz=excluded.quiz,published=1')
     .replace(/ ON DUPLICATE KEY UPDATE profile=VALUES\(profile\),updated=VALUES\(updated\)$/, ' ON CONFLICT(user_id) DO UPDATE SET profile=excluded.profile,updated=excluded.updated');
@@ -36,7 +37,7 @@ try {
   const teacher = await import('../.sites-runtime/namecheap-library-routes/app/api/teacher/route.mjs');
   const root='https://quizmint.test', tokenA='a'.repeat(64), tokenB='b'.repeat(64);
   for (const [id, token] of [['owner',tokenA],['other',tokenB]]) {
-    sql.prepare('INSERT INTO creator_users VALUES(?,?,?,?,?)').run(id,id+'@example.test','hash','salt','now');
+    sql.prepare('INSERT INTO creator_users(id,email,password_hash,salt,created) VALUES(?,?,?,?,?)').run(id,id+'@example.test','hash','salt','now');
     sql.prepare('INSERT INTO creator_sessions VALUES(?,?,?)').run(createHash('sha256').update(token).digest('hex'),id,Date.now()+60000);
   }
   const req=(path, method='GET', data, token=tokenA, origin=root)=>new Request(root+path,{method,headers:{Origin:origin,'Content-Type':'application/json',...(token?{Cookie:'__Host-quiz_session='+token}:{})},...(data?{body:JSON.stringify(data)}:{})});

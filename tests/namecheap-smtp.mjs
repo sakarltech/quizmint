@@ -44,6 +44,12 @@ test('trusted origins and HTML templates cannot inject markup or external button
   const html=securityTemplate('<img src=x>','Hello <script>alert(1)</script>\n\nhttps://quizmint.co.uk/reset-password#token=fake','https://quizmint.co.uk');
   assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'));
   assert.ok(html.includes('Reset password</a>'));
+  const invitation=securityTemplate('Invitation','Join at https://quizmint.co.uk/organisations/invite#abc','https://quizmint.co.uk');
+  assert.ok(invitation.includes('View invitation</a>'));
+  assert.ok(!securityTemplate('Invitation','https://evil.test/organisations/invite#abc','https://quizmint.co.uk').includes('<a href='));
+  const explicit=securityTemplate('Assignment','https://quizmint.co.uk/login\n\nhttps://quizmint.co.uk/assignment#good','https://quizmint.co.uk','https://quizmint.co.uk/assignment#good');
+  assert.ok(explicit.includes('href="https://quizmint.co.uk/assignment#good"'));
+  assert.ok(!securityTemplate('Assignment','https://quizmint.co.uk/login','https://quizmint.co.uk','https://evil.test/assignment#bad').includes('<a href='));
   const hostile=securityTemplate('Test','https://evil.test/reset-password#token=fake','https://quizmint.co.uk');
   assert.ok(!hostile.includes('<a href='));
 });
