@@ -27,43 +27,45 @@ export default function Help() {
           <a className="text-link" href="/arena">Arena</a>
         </nav>
       </header>
-      <main className={styles.page}>
-        <section className={styles.hero} aria-labelledby="help-title">
-          <p className={styles.label}>QuizMint Help Centre</p>
-          <h1 id="help-title">How can we help?</h1>
-          <p>Choose a topic to find a guide, or open Ask Minty for help with a specific question.</p>
-        </section>
+      <main className="qm-help-shell">
+        <div className={styles.page}>
+          <section className={styles.hero} aria-labelledby="help-title">
+            <p className={styles.label}>QuizMint Help Centre</p>
+            <h1 id="help-title">How can we help?</h1>
+            <p>Choose a topic to find a guide, or open Ask Minty for help with a specific question.</p>
+          </section>
 
-        <nav className={styles.tiles} aria-label="Help topics">
-          {topics.map(({ id, title, description, Icon, colour }) => (
-            <a className={styles.tile} data-colour={colour} href={'#' + id} key={id}>
-              <span className={styles.icon}><Icon size={23} aria-hidden="true" /></span>
-              <ArrowDownRight className={styles.tileArrow} size={18} aria-hidden="true" />
-              <strong>{title}</strong>
-              <span>{description}</span>
-            </a>
-          ))}
-        </nav>
+          <nav className={styles.tiles} aria-label="Help topics">
+            {topics.map(({ id, title, description, Icon, colour }) => (
+              <a className={styles.tile} data-colour={colour} href={'#' + id} key={id}>
+                <span className={styles.icon}><Icon size={23} aria-hidden="true" /></span>
+                <ArrowDownRight className={styles.tileArrow} size={18} aria-hidden="true" />
+                <strong>{title}</strong>
+                <span>{description}</span>
+              </a>
+            ))}
+          </nav>
 
-        <div className={styles.guides}>
-          {topics.map(({ id, title, Icon, colour, articles }) => (
-            <section id={id} className={styles.group} data-colour={colour} key={id} aria-labelledby={id + '-title'}>
-              <h2 id={id + '-title'}><span className={styles.icon}><Icon size={19} aria-hidden="true" /></span>{title}</h2>
-              {articles.map(articleId => {
-                const article = articlesById.get(articleId)!;
-                const link = helpLinks[article.link];
-                return (
-                  <details className={styles.article} id={article.id} key={article.id}>
-                    <summary>{article.title}</summary>
-                    <div className={styles.answer}>
-                      <p>{article.body}</p>
-                      <a href={link.href}>{link.label}<ArrowRight size={16} aria-hidden="true" /></a>
-                    </div>
-                  </details>
-                );
-              })}
-            </section>
-          ))}
+          <div className={styles.guides}>
+            {topics.map(({ id, title, Icon, colour, articles }) => (
+              <section id={id} className={styles.group} data-colour={colour} key={id} aria-labelledby={id + '-title'}>
+                <h2 id={id + '-title'}><span className={styles.icon}><Icon size={19} aria-hidden="true" /></span>{title}</h2>
+                {articles.map(articleId => {
+                  const article = articlesById.get(articleId)!;
+                  const link = helpLinks[article.link];
+                  return (
+                    <details className={styles.article} id={article.id} key={article.id}>
+                      <summary>{article.title}</summary>
+                      <div className={styles.answer}>
+                        <p>{article.body}</p>
+                        <a href={link.href}>{link.label}<ArrowRight size={16} aria-hidden="true" /></a>
+                      </div>
+                    </details>
+                  );
+                })}
+              </section>
+            ))}
+          </div>
         </div>
       </main>
     </>
