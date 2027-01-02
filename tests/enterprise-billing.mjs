@@ -38,7 +38,7 @@ assert.equal((await billing.POST(req('teacher','POST',{id:org,seats:5}))).status
 const calls=[];
 globalThis.fetch=async(url,options={})=>{
  calls.push({url:String(url),body:String(options.body||'')});
- if(String(url).includes('/v1/prices?'))return Response.json({data:[{id:'price_ent',currency:'gbp',recurring:{interval:'month'},tiers:[{up_to:5,flat_amount:2999,unit_amount:0},{up_to:null,flat_amount:null,unit_amount:500}]}]});
+ if(String(url).includes('/v1/prices?')){const tiers=String(url).includes('expand%5B%5D=data.tiers')||String(url).includes('expand[]=data.tiers')?[{up_to:5,flat_amount:2999,unit_amount:0},{up_to:null,flat_amount:null,unit_amount:500}]:undefined;return Response.json({data:[{id:'price_ent',currency:'gbp',recurring:{interval:'month'},...(tiers?{tiers}:{})}]});}
  if(String(url).endsWith('/v1/checkout/sessions'))return Response.json({id:'cs_ent',url:'https://checkout.stripe.com/test'});
  if(String(url).includes('/v1/subscriptions/sub_ent'))return Response.json({id:'sub_ent',customer:'cus_ent',status:'active',cancel_at_period_end:false,metadata:{plan:'enterprise-pilot',organisation_id:org},items:{data:[{quantity:5,current_period_end:Math.floor(now/1000)+2592000}]}});
  if(String(url).includes('api.resend.com'))return Response.json({id:'email'});
@@ -47,6 +47,7 @@ globalThis.fetch=async(url,options={})=>{
 const checkout=await billing.POST(req('owner','POST',{id:org,seats:7}));
 assert.equal(checkout.status,200);
 const sessionCall=calls.find(c=>c.url.endsWith('/v1/checkout/sessions'));
+assert.ok(calls.some(c=>c.url.includes('/v1/prices?')&&c.url.includes('expand[]=data.tiers')),'price lookup must expand tiers');
 assert.ok(sessionCall.body.includes('line_items%5B0%5D%5Bquantity%5D=7'));
 assert.ok(sessionCall.body.includes('subscription_data%5Bmetadata%5D%5Borganisation_id%5D='+org));
 // Webhook provisions idempotently; replay does not duplicate.

@@ -28,7 +28,7 @@ export async function POST(req:Request){
   const seats=input.seats===undefined?Math.max(enterprisePilot.teacherSeats,used):Number(input.seats);
   if(!Number.isInteger(seats)||seats<enterprisePilot.teacherSeats||seats>500)throw Error('Choose between '+enterprisePilot.teacherSeats+' and 500 teacher seats.');
   if(seats<used)throw Error('Choose at least '+used+' seats to cover current members and pending invitations.');
-  const prices=await stripe('prices?active=true&lookup_keys[]='+encodeURIComponent(enterprisePilot.lookupKey));
+  const prices=await stripe('prices?active=true&expand[]=data.tiers&lookup_keys[]='+encodeURIComponent(enterprisePilot.lookupKey));
   const priceId=assertEnterprisePrice(prices.data?.[0]);
   const params=new URLSearchParams({mode:'subscription',success_url:back+'?billing=success',cancel_url:back+'?billing=cancelled',client_reference_id:input.id,'line_items[0][price]':priceId,'line_items[0][quantity]':String(seats),'metadata[organisation_id]':input.id,'metadata[plan]':ENTERPRISE_PLAN,'subscription_data[metadata][organisation_id]':input.id,'subscription_data[metadata][plan]':ENTERPRISE_PLAN});
   if(sub?.stripe_customer_id)params.set('customer',sub.stripe_customer_id);else params.set('customer_email',found.user.email);
