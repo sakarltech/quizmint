@@ -8,3 +8,7 @@ assert(fs.readFileSync('app/library/library.tsx','utf8').includes('Templates for
 assert(fs.readFileSync('app/teacher/ai-builder.tsx','utf8').includes('Free AI questions remaining'));
 assert(fs.readFileSync('app/organisations/workspace.tsx','utf8').includes('Assignment completion'));
 console.log('ui-rebuild tests pass');
+assert(fs.readFileSync('lib/quiz.ts','utf8').includes('early-years'));
+assert(fs.readFileSync('app/ui-rebuild.css','utf8').includes('.qm-theme-accessible'));
+assert(fs.readFileSync('app/teacher/teacher.tsx','utf8').includes('Age-group theme'));
+assert(fs.existsSync('drizzle/0015_quiz_theme.sql'));assert(fs.existsSync('migrations/mariadb/0007_quiz_theme.sql'));

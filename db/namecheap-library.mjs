@@ -20,7 +20,7 @@ export function libraryRepository(pool) {
         const [rows] = await connection.execute('SELECT quiz FROM public_quizzes WHERE id=? AND published=1 FOR UPDATE', [sourceId]);
         // Reject if publication changed after the route validated its snapshot.
         if (!rows.length || rows[0].quiz !== sourceSnapshot) return false;
-        await connection.execute('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes) VALUES(?,?,?,?,?,?,?,?)', [id, quiz.title, quiz.subject, quiz.description, JSON.stringify(quiz.questions), created, ownerId, quiz.timeLimitMinutes]);
+        await connection.execute('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes,theme) VALUES(?,?,?,?,?,?,?,?,?)', [id, quiz.title, quiz.subject, quiz.description, JSON.stringify(quiz.questions), created, ownerId, quiz.timeLimitMinutes, quiz.theme||'secondary']);
         await connection.execute('UPDATE public_quizzes SET copies=copies+1 WHERE id=?', [sourceId]);
         return true;
       });

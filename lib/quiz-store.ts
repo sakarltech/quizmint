@@ -29,9 +29,9 @@ const workerStore: QuizStore = {
   },
   async attempts(id, offset, owner) { return (await db().prepare(`SELECT a.id,a.student,a.score,a.total,a.created,a.result FROM attempts a JOIN quizzes q ON q.id=a.quiz_id WHERE a.quiz_id=? AND ${quizAccess('q')} AND (?=1 OR q.owner_id=?) ORDER BY a.created DESC,a.id DESC LIMIT 101 OFFSET ?`).bind(id,...quizAccessArgs(owner),owner.isAdmin?1:0,owner.id,offset).all()).results; },
   async create({ id, quiz, ownerId, created, organisationId }) {
-    const values=[id,quiz.title,quiz.subject,quiz.description,JSON.stringify(quiz.questions),created,ownerId,quiz.timeLimitMinutes];
-    if(!organisationId){await db().prepare('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes) VALUES(?,?,?,?,?,?,?,?)').bind(...values).run();return true;}
-    const results=await db().batch([db().prepare('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM organisation_members WHERE organisation_id=? AND user_id=?)').bind(...values,organisationId,ownerId),db().prepare('INSERT INTO organisation_quizzes(quiz_id,organisation_id) SELECT ?,? WHERE EXISTS(SELECT 1 FROM quizzes WHERE id=?)').bind(id,organisationId,id)]);
+    const values=[id,quiz.title,quiz.subject,quiz.description,JSON.stringify(quiz.questions),created,ownerId,quiz.timeLimitMinutes,quiz.theme||'secondary'];
+    if(!organisationId){await db().prepare('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes,theme) VALUES(?,?,?,?,?,?,?,?,?)').bind(...values).run();return true;}
+    const results=await db().batch([db().prepare('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes,theme) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM organisation_members WHERE organisation_id=? AND user_id=?)').bind(...values,organisationId,ownerId),db().prepare('INSERT INTO organisation_quizzes(quiz_id,organisation_id) SELECT ?,? WHERE EXISTS(SELECT 1 FROM quizzes WHERE id=?)').bind(id,organisationId,id)]);
     return Number(results[0]?.meta?.changes ?? (results[0] as unknown as {changes?:number})?.changes ?? 0)>0;
   },
   async setActive(id, active, owner) { await db().prepare(`UPDATE quizzes AS q SET active=? WHERE q.id=? AND ${quizAccess('q')}`).bind(active ? 1 : 0,id,...quizAccessArgs(owner)).run(); },

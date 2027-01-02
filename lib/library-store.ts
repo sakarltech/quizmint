@@ -19,7 +19,7 @@ const workerStore: LibraryStore = {
     return (await db().prepare("SELECT id,title,subject,json_extract(quiz,'$.description') description,json_array_length(json_extract(quiz,'$.questions')) questions,copies FROM public_quizzes WHERE published=1" + filter + ' ORDER BY created DESC,id DESC LIMIT 21 OFFSET ?').bind(...(words.length ? [search] : []), offset).all()).results;
   },
   async copy({ sourceId, id, ownerId, quiz, created }) {
-    await db().batch([db().prepare('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes) VALUES(?,?,?,?,?,?,?,?)').bind(id, quiz.title, quiz.subject, quiz.description, JSON.stringify(quiz.questions), created, ownerId, quiz.timeLimitMinutes), db().prepare('UPDATE public_quizzes SET copies=copies+1 WHERE id=?').bind(sourceId)]);
+    await db().batch([db().prepare('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes,theme) VALUES(?,?,?,?,?,?,?,?,?)').bind(id, quiz.title, quiz.subject, quiz.description, JSON.stringify(quiz.questions), created, ownerId, quiz.timeLimitMinutes, quiz.theme||'secondary'), db().prepare('UPDATE public_quizzes SET copies=copies+1 WHERE id=?').bind(sourceId)]);
     return true;
   },
   async unpublish(id) { await db().prepare('UPDATE public_quizzes SET published=0 WHERE id=?').bind(id).run(); },
