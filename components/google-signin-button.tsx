@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import {handoverKind} from '../lib/organisation-handover';
+import {safeReturnTo} from '../lib/return-to';
 
-export default function GoogleSignInButton({ link = false, compact = false }: { link?: boolean; compact?: boolean }) {
+export default function GoogleSignInButton({ link = false, compact = false, returnTo }: { link?: boolean; compact?: boolean; returnTo?: string | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -11,8 +12,8 @@ export default function GoogleSignInButton({ link = false, compact = false }: { 
     setBusy(true);
     setError('');
     try {
-      const next=new URLSearchParams(window.location.search).get('next');
-      const query=link?'?mode=link':(handoverKind(next)||next==='pricing')?'?next='+next:'';
+      const params=new URLSearchParams(window.location.search),next=params.get('next'),destination=safeReturnTo(returnTo??params.get('returnTo'));
+      const query=link?'?mode=link':(handoverKind(next)||next==='pricing'||destination)?'?'+new URLSearchParams({...(handoverKind(next)||next==='pricing'?{next:next!}:{}),...(destination?{returnTo:destination}:{})}):'';
       const response = await fetch('/api/auth/google/start' + query, { method: 'POST' });
       const data = await response.json() as { url?: string; error?: string };
       if (!response.ok || !data.url) throw new Error(data.error || "Google sign-in could not start.");

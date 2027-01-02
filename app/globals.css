@@ -68,3 +68,28 @@ html{scroll-padding-top:32px}body{font-family:'Outfit',system-ui,-apple-system,B
   flex: 1 0 100%;
   margin: 0;
 }
+
+/* Organisation list */
+.org-list-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.org-list-tools{display:flex;gap:14px;flex-wrap:wrap;margin:18px 0 6px}
+.org-list-tools label{flex:1 1 220px;font-size:13px;font-weight:600}
+.org-list-tools input,.org-list-tools select{display:block;width:100%;margin-top:6px;padding:11px 13px;border:1px solid #c6cfc5;border-radius:10px;background:#fff;font:inherit;font-weight:400}
+.org-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:12px}
+.org-card{display:flex;align-items:center;gap:16px;padding:18px;border:1px solid var(--line);border-radius:18px;background:#fffefb}
+.org-card:hover{border-color:#b9cdbd}
+.org-card-selected{border-color:#7c3aed;box-shadow:0 0 0 2px #ede9fe}
+.org-avatar{flex:0 0 48px;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,#7c3aed,#123c4c);color:#fff;font-size:20px;font-weight:700}
+.org-card-main{flex:1;min-width:0}
+.org-card-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.org-card-title h3{overflow-wrap:anywhere}
+.org-badge{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:capitalize;padding:3px 9px;border-radius:999px;background:#f1ebff;color:#48207e}
+.org-badge-admin{background:#fef3c7;color:#92400e}
+.org-badge-teacher{background:#e0f2fe;color:#075985}
+.org-badge-active{background:#dcfce7;color:#166534;text-transform:none}
+.org-badge-none{background:#f3f4f6;color:#5f7167;text-transform:none}
+.org-meta{margin-top:5px;color:#5f7167;font-size:13px}
+.org-empty{margin-top:16px;padding:22px;border:1px dashed #c6cfc5;border-radius:18px;text-align:center}
+.org-pagination{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:18px}
+.org-page{min-width:40px;min-height:40px;padding:8px 12px;border:1px solid #c6cfc5;border-radius:10px;background:#fff;font-weight:600}
+.org-page-current{background:var(--green);border-color:var(--green);color:#fff}
+@media(max-width:640px){.org-card{align-items:flex-start;flex-wrap:wrap}.org-card .btn{width:100%}.org-list-tools label{flex-basis:100%}}

@@ -1,4 +1,6 @@
 "use client";
+import QuizCover from '../../components/quiz-cover';
+import ProgressBar from '../../components/progress-bar';
 import { answerOptions, toggleAnswer } from "../../lib/quiz";
 
 import Brand from "../../components/brand";
@@ -38,6 +40,7 @@ const emptyQuiz = () => ({
   subject: "",
   description: "",
   timeLimitMinutes: 0,
+  theme: "secondary",
   questions: [blankQuestion()],
 });
 type View = "list" | "create" | "edit" | "results";
@@ -440,7 +443,7 @@ export default function Teacher({
                 </div>
                 <div className="quiz-grid">
                   {quizzes.map((q) => (
-                    <article className="quiz-library-card" key={q.id}>
+                    <article className="quiz-library-card" key={q.id}><QuizCover subject={q.subject} title={q.title}/>
                       <div className="row between">
                         <span className="pill">{q.subject || "GENERAL"}</span>
                         <span
@@ -454,8 +457,8 @@ export default function Teacher({
                       <p className="muted clamp">{q.description}</p>
                       <div className="card-metrics">
                         <span>{q.questions.length} questions</span>
-                        <span>{q.submissions} submissions</span>
-                      </div>
+                        <span>{q.submissions} submissions</span>{q.average!=null&&<span>Average {Math.round(q.average)}%</span>}
+                      </div>{q.average!=null&&<ProgressBar value={q.average} max={100} label="Class average" tone="mint"/>}
                       <div className="row">
                         <button className="btn small" onClick={() => copy(q)}>
                           <Copy size={15} /> Copy participant link
@@ -687,6 +690,18 @@ export default function Teacher({
                       />
                     </label>
                   </div>
+                  <label>
+                    Age-group theme
+                    <select value={draft.theme||"secondary"} onChange={(e)=>setDraft({...draft,theme:e.target.value})}>
+                      <option value="early-years">Early Years (ages 3–5) — playful &amp; big</option>
+                      <option value="primary">Primary (ages 5–11) — bright &amp; friendly</option>
+                      <option value="secondary">Secondary (ages 11–16) — bold &amp; energetic</option>
+                      <option value="adult">Sixth Form / Adult / Professional — clean</option>
+                      <option value="accessible">Accessible — high contrast, large text</option>
+                    </select>
+                    <span className="fine">Sets fonts, colours and answer-tile size when learners play.</span>
+                  </label>
+                  <div className={"qm-theme-preview qm-theme-"+(draft.theme||"secondary")} aria-label="Theme preview"><strong>{draft.title||"Your quiz title"}</strong><span className="answer"><span className="letter">A</span><span>Example answer</span></span></div>
                   <label>
                     Participant instructions
                     <textarea

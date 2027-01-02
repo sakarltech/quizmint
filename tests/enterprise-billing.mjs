@@ -38,17 +38,21 @@ assert.equal((await billing.POST(req('teacher','POST',{id:org,seats:5}))).status
 const calls=[];
 globalThis.fetch=async(url,options={})=>{
  calls.push({url:String(url),body:String(options.body||'')});
- if(String(url).includes('/v1/prices?'))return Response.json({data:[{id:'price_ent',currency:'gbp',recurring:{interval:'month'},tiers:[{up_to:5,flat_amount:2999,unit_amount:0},{up_to:null,flat_amount:null,unit_amount:500}]}]});
+ if(String(url).includes('/v1/prices?')){const tiers=String(url).includes('expand%5B%5D=data.tiers')||String(url).includes('expand[]=data.tiers')?[{up_to:5,flat_amount:2999,unit_amount:0},{up_to:null,flat_amount:null,unit_amount:500}]:undefined;return Response.json({data:[{id:'price_ent',currency:'gbp',recurring:{interval:'month'},...(tiers?{tiers}:{})}]});}
  if(String(url).endsWith('/v1/checkout/sessions'))return Response.json({id:'cs_ent',url:'https://checkout.stripe.com/test'});
  if(String(url).includes('/v1/subscriptions/sub_ent'))return Response.json({id:'sub_ent',customer:'cus_ent',status:'active',cancel_at_period_end:false,metadata:{plan:'enterprise-pilot',organisation_id:org},items:{data:[{quantity:5,current_period_end:Math.floor(now/1000)+2592000}]}});
  if(String(url).includes('api.resend.com'))return Response.json({id:'email'});
  throw Error('Unexpected fetch '+url);
 };
-const checkout=await billing.POST(req('owner','POST',{id:org,seats:7}));
+// Simulate Passenger: internal req.url is localhost, APP_URL is the public origin.
+const checkout=await billing.POST(new Request('http://localhost:3000/api/organisations/billing',{method:'POST',headers:{Origin:'http://localhost:3000',cookie:'__Host-quiz_session='+tokens.owner,'Content-Type':'application/json'},body:JSON.stringify({id:org,seats:7})}));
 assert.equal(checkout.status,200);
 const sessionCall=calls.find(c=>c.url.endsWith('/v1/checkout/sessions'));
+assert.ok(calls.some(c=>c.url.includes('/v1/prices?')&&c.url.includes('expand[]=data.tiers')),'price lookup must expand tiers');
 assert.ok(sessionCall.body.includes('line_items%5B0%5D%5Bquantity%5D=7'));
 assert.ok(sessionCall.body.includes('subscription_data%5Bmetadata%5D%5Borganisation_id%5D='+org));
+assert.ok(sessionCall.body.includes('success_url='+encodeURIComponent('https://example.test/organisations?billing=success')),'success_url must use APP_URL origin, not internal req origin');
+assert.ok(!sessionCall.body.includes('localhost'),'checkout URLs must not leak internal origin');
 // Webhook provisions idempotently; replay does not duplicate.
 const hook=object=>{const raw=JSON.stringify({id:'evt',type:'checkout.session.completed',data:{object}}),ts=Math.floor(Date.now()/1000);const sig=createHmac('sha256',secret).update(ts+'.'+raw).digest('hex');return webhook.POST(new Request(root+'/api/ai/webhook',{method:'POST',headers:{'stripe-signature':`t=${ts},v1=${sig}`},body:raw}));};
 assert.equal((await hook({mode:'subscription',subscription:'sub_ent',metadata:{plan:'enterprise-pilot',organisation_id:org}})).status,200);
@@ -75,6 +79,12 @@ await store.upsertSubscription({organisation_id:org,stripe_customer_id:'cus_ent'
 data=await (await billing.GET(req('owner','GET',null,'?id='+org))).json();
 assert.equal(data.billing.active,false);
 assert.equal((await invite('extra@example.test')).status,201);
+// Email failure keeps the pending invitation and returns a copyable link.
+globalThis.fetch=async()=>Response.json({error:'rejected'},{status:550});
+const undelivered=await invite('fail@example.test');assert.equal(undelivered.status,201);
+const undeliveredBody=await undelivered.json();assert.equal(undeliveredBody.emailSent,false);
+assert.match(undeliveredBody.link,/^https:\/\/example\.test\/organisations\/invite#[a-f0-9]{64}$/);
+assert.equal(sql.prepare("SELECT COUNT(*) n FROM organisation_invitations WHERE email='fail@example.test'").get().n,1);
 // Unknown organisation webhook event is ignored, not errored.
 const unknown='b'.repeat(32);
 globalThis.fetch=async()=>Response.json({id:'sub_x',customer:'cus_x',status:'active',metadata:{plan:'enterprise-pilot',organisation_id:unknown},items:{data:[{quantity:5,current_period_end:Math.floor(now/1000)+1000}]}});

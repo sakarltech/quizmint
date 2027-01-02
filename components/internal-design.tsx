@@ -15,6 +15,7 @@ import {
   BookOpen,
   Activity,
   Users,
+  Plus,
 } from "lucide-react";
 
 export default function InternalDesign({
@@ -36,7 +37,9 @@ export default function InternalDesign({
     "/profile",
     "/help",
     "/arena",
-  ].includes(path);
+    "/organisations",
+    "/library",
+  ].includes(path) || path.startsWith("/organisations/");
   useEffect(() => {
     setOpen(false);
     setAdmin(
@@ -80,7 +83,7 @@ export default function InternalDesign({
   const links = [
     {
       href: "/library",
-      label: "Shared quiz library",
+      label: "Discover templates",
       icon: BookOpen,
       active: path === "/library",
     },
@@ -124,6 +127,16 @@ export default function InternalDesign({
       icon: Trophy,
       active: path === "/arena",
     },
+    ...(!admin
+      ? [
+          {
+            href: "/organisations",
+            label: "Organisations",
+            icon: Users,
+            active: path.startsWith("/organisations"),
+          },
+        ]
+      : []),
     ...(!admin
       ? [
           {
@@ -187,6 +200,8 @@ export default function InternalDesign({
             className={"qm-sidebar" + (open ? " is-open" : "")}
             aria-label="Workspace navigation"
           >
+            <a className="qm-sidebar-brand" href="/"><img src="/quizmint-emblem-apple.png" alt="" width={40} height={40} /><span>QuizMint</span></a>
+            <a className="qm-sidebar-create" href={library + "?studio=create"}><Plus size={19} aria-hidden="true" /> Create</a>
             <span className="qm-sidebar-label">
               {admin ? "ADMIN WORKSPACE" : "YOUR CREATOR SPACE"}
             </span>

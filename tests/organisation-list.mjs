@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+const {build}=createRequire(createRequire(import.meta.url).resolve('wrangler/package.json'))('esbuild');
+const r=await build({entryPoints:['lib/organisation-list.ts'],bundle:true,platform:'node',format:'esm',write:false});
+const {filterOrganisations,paginateOrganisations,ORGANISATIONS_PER_PAGE}=await import('data:text/javascript;base64,'+Buffer.from(r.outputFiles[0].text).toString('base64'));
+assert.equal(ORGANISATIONS_PER_PAGE,10);
+const orgs=Array.from({length:23},(_,i)=>({name:(i%2?'Riverside ':'Corpus ')+i,role:i%3?'teacher':'owner'}));
+assert.equal(paginateOrganisations(orgs,1).items.length,10);
+assert.equal(paginateOrganisations(orgs,3).items.length,3);
+assert.equal(paginateOrganisations(orgs,99).page,3);
+assert.deepEqual([paginateOrganisations(orgs,2).from,paginateOrganisations(orgs,2).to],[11,20]);
+assert.equal(filterOrganisations(orgs,'riverside','all').length,11);
+assert.equal(filterOrganisations(orgs,'','owner').length,8);
+assert.equal(filterOrganisations(orgs,'corpus','owner').length,4);
+assert.equal(paginateOrganisations([],1).totalPages,1);
+const ui=readFileSync('app/organisations/workspace.tsx','utf8');
+assert.match(ui,/org-pagination/);assert.match(ui,/Search organisations/);assert.match(ui,/Enterprise active/);
+assert.doesNotMatch(ui,/Showing up to 100 organisations/);
+for(const f of ['lib/organisation-store.ts','db/namecheap-organisations.mjs']){const src=readFileSync(f,'utf8');assert.match(src,/member_count/);assert.match(src,/pending_invitations/);assert.match(src,/subscription_status/);}
+console.log('organisation-list tests passed');

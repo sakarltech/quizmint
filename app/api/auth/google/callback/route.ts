@@ -3,6 +3,7 @@ import * as oidc from 'openid-client';
 import {isAdminCreator} from '../../../../../lib/server';
 import { creator, digest, emailAddress, SESSION_COOKIE } from '../../../../../lib/accounts';
 import {handoverKind} from '../../../../../lib/organisation-handover';
+import { safeReturnTo } from '../../../../../lib/return-to';
 import { googleClient, googleCookieOptions, googleFlowCookie, googleSettings } from '../../../../../lib/google-signin';
 import { namecheapDatabase } from '../../../../../db/namecheap.mjs';
 import { googleAccount } from '../../../../../db/namecheap-google.mjs';
@@ -20,7 +21,8 @@ export async function GET(request: NextRequest) {
 
   let linking = false;
   let continuation = '';
-  function loginFailure(reason:string){return '/login?google='+reason+(continuation?'&next='+continuation:'');}
+  let returnTo: string | null = null;
+  function loginFailure(reason:string){return '/login?google='+reason+(continuation?'&next='+continuation:'')+(returnTo?'&returnTo='+encodeURIComponent(returnTo):'');}
   try {
     const flow = JSON.parse(request.cookies.get(googleFlowCookie)?.value || 'null');
     if (!flow || !flow.verifier || !flow.state || !flow.nonce || !(flow.expires > Date.now())) {
@@ -28,6 +30,7 @@ export async function GET(request: NextRequest) {
     }
     linking = Boolean(flow.linkUserId);
     continuation = !linking&&(handoverKind(flow.next)||flow.next==='pricing')?flow.next:'';
+    returnTo = linking ? null : safeReturnTo(flow.returnTo);
     if (linking && (await creator(request.headers.get('cookie')))?.id !== flow.linkUserId) {
       return finish('/login?google=expired');
     }
@@ -60,7 +63,7 @@ export async function GET(request: NextRequest) {
     if (outcome !== 'created' && outcome !== 'signed-in') return finish(loginFailure(outcome));
 
     const signedInUser = await creator(SESSION_COOKIE+'='+token);
-    const result = finish(signedInUser && isAdminCreator(signedInUser.id) ? '/admin' : continuation==='pricing' ? '/pricing' : continuation ? '/login?resume='+continuation : outcome === 'created' ? '/profile?welcome=1' : '/teacher');
+    const result = finish(returnTo ?? (signedInUser && isAdminCreator(signedInUser.id) ? '/admin' : continuation==='pricing' ? '/pricing' : continuation ? '/login?resume='+continuation : outcome === 'created' ? '/profile?welcome=1' : '/teacher'));
     result.cookies.set(SESSION_COOKIE, token, { ...googleCookieOptions, maxAge: 604800 });
     return result;
   } catch {

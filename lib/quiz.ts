@@ -1,5 +1,8 @@
 import {validateDiagram,diagramRelevance,type Diagram} from './diagrams';
 export type Answer = number | number[];
+export const QUIZ_THEMES=['early-years','primary','secondary','adult','accessible'] as const;
+export type QuizTheme=typeof QUIZ_THEMES[number];
+export const quizTheme=(v:unknown):QuizTheme=>QUIZ_THEMES.includes(v as QuizTheme)?v as QuizTheme:'secondary';
 export type Question = {prompt:string;options:string[];correct:Answer;explanation:string;image?:{id:string;alt:string;caption?:string};diagram?:Diagram;diagramRelevance?:{helpful:boolean;reason:string}};
 export function validateQuiz(input:any) {
  if(!input || typeof input.title!=='string' || !input.title.trim() || input.title.length>120) throw new Error('Add a title (up to 120 characters).');
@@ -15,7 +18,8 @@ export function validateQuiz(input:any) {
  });
  const timeLimitMinutes=input.timeLimitMinutes??input.time_limit_minutes??0;
  if(!Number.isInteger(timeLimitMinutes)||timeLimitMinutes<0||timeLimitMinutes>240)throw Error('Choose untimed or a whole-number time limit of 1–240 minutes.');
- return {title:input.title.trim(),subject:input.subject.trim(),description:input.description.trim(),questions,timeLimitMinutes};
+ if(input.theme!=null&&!QUIZ_THEMES.includes(input.theme))throw Error('Choose a valid age-group theme.');
+ return {title:input.title.trim(),subject:input.subject.trim(),description:input.description.trim(),questions,timeLimitMinutes,theme:quizTheme(input.theme)};
 }
 export function answerOptions(answer: Answer): number[] {
  return Array.isArray(answer) ? answer : answer >= 0 ? [answer] : [];

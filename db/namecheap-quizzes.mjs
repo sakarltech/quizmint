@@ -23,9 +23,9 @@ export function quizRepository(pool) {
       return rows;
     },
     async create({ id, quiz, ownerId, created, organisationId }) {
-      const values=[id,quiz.title,quiz.subject,quiz.description,JSON.stringify(quiz.questions),created,ownerId,quiz.timeLimitMinutes];
-      if(!organisationId){await pool.execute('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes) VALUES(?,?,?,?,?,?,?,?)',values);return true;}
-      return transaction(pool,async connection=>{const [org]=await connection.execute('SELECT id FROM organisations WHERE id=? FOR UPDATE',[organisationId]);if(!org.length)return false;const [members]=await connection.execute('SELECT user_id FROM organisation_members WHERE organisation_id=? AND user_id=? FOR UPDATE',[organisationId,ownerId]);if(!members.length)return false;await connection.execute('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes) VALUES(?,?,?,?,?,?,?,?)',values);await connection.execute('INSERT INTO organisation_quizzes(quiz_id,organisation_id) VALUES(?,?)',[id,organisationId]);return true;});
+      const values=[id,quiz.title,quiz.subject,quiz.description,JSON.stringify(quiz.questions),created,ownerId,quiz.timeLimitMinutes,quiz.theme||'secondary'];
+      if(!organisationId){await pool.execute('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes,theme) VALUES(?,?,?,?,?,?,?,?,?)',values);return true;}
+      return transaction(pool,async connection=>{const [org]=await connection.execute('SELECT id FROM organisations WHERE id=? FOR UPDATE',[organisationId]);if(!org.length)return false;const [members]=await connection.execute('SELECT user_id FROM organisation_members WHERE organisation_id=? AND user_id=? FOR UPDATE',[organisationId,ownerId]);if(!members.length)return false;await connection.execute('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,time_limit_minutes,theme) VALUES(?,?,?,?,?,?,?,?,?)',values);await connection.execute('INSERT INTO organisation_quizzes(quiz_id,organisation_id) VALUES(?,?)',[id,organisationId]);return true;});
     },
     async setActive(id, active, owner) {
       await pool.execute(`UPDATE quizzes q SET active=? WHERE q.id=? AND ${quizAccess('q')}`, [active ? 1 : 0,id,...quizAccessArgs(owner)]);

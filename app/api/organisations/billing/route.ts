@@ -1,5 +1,5 @@
 import {creator,throttle} from '../../../../lib/accounts';
-import {body,response,sameOrigin} from '../../../../lib/server';
+import {appOrigin,body,response,sameOrigin} from '../../../../lib/server';
 import {organisationStore} from '../../../../lib/organisation-store';
 import {settings,stripe} from '../../../../lib/ai-server';
 import {enterprisePilot,enterpriseEntitlement,enterpriseMonthlyAmount} from '../../../../lib/enterprise-plan';
@@ -22,13 +22,13 @@ export async function POST(req:Request){
   if(!settings().STRIPE_SECRET_KEY||!settings().STRIPE_WEBHOOK_SECRET)return response({error:'Payments are not yet enabled. No charge has been made.'},503);
   if(!await throttle('organisation-checkout:'+found.user.id,10))return response({error:'Please wait before requesting another checkout.'},429);
   const now=Date.now(),sub=await found.store.subscription(input.id),used=await found.store.seatsUsed(input.id,now),entitlement=enterpriseEntitlement(sub,used,now);
-  const back=new URL(req.url).origin+'/organisations';
+  const back=appOrigin(req)+'/organisations';
   if(input.portal){if(!sub?.stripe_customer_id)throw Error('No billing account yet.');const session=await stripe('billing_portal/sessions',new URLSearchParams({customer:sub.stripe_customer_id,return_url:back}));return response({url:session.url});}
   if(entitlement.active)throw Error('This organisation already has an active subscription. Use Manage subscription to change seats.');
   const seats=input.seats===undefined?Math.max(enterprisePilot.teacherSeats,used):Number(input.seats);
   if(!Number.isInteger(seats)||seats<enterprisePilot.teacherSeats||seats>500)throw Error('Choose between '+enterprisePilot.teacherSeats+' and 500 teacher seats.');
   if(seats<used)throw Error('Choose at least '+used+' seats to cover current members and pending invitations.');
-  const prices=await stripe('prices?active=true&lookup_keys[]='+encodeURIComponent(enterprisePilot.lookupKey));
+  const prices=await stripe('prices?active=true&expand[]=data.tiers&lookup_keys[]='+encodeURIComponent(enterprisePilot.lookupKey));
   const priceId=assertEnterprisePrice(prices.data?.[0]);
   const params=new URLSearchParams({mode:'subscription',success_url:back+'?billing=success',cancel_url:back+'?billing=cancelled',client_reference_id:input.id,'line_items[0][price]':priceId,'line_items[0][quantity]':String(seats),'metadata[organisation_id]':input.id,'metadata[plan]':ENTERPRISE_PLAN,'subscription_data[metadata][organisation_id]':input.id,'subscription_data[metadata][plan]':ENTERPRISE_PLAN});
   if(sub?.stripe_customer_id)params.set('customer',sub.stripe_customer_id);else params.set('customer_email',found.user.email);
