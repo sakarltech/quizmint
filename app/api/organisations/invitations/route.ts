@@ -21,8 +21,10 @@ export async function POST(req:Request){
   if(!await store.invite(input.id,access.user.id,invitationId,email,hash,now,expires))return response({error:'Unable to invite this email, or access has changed.'},400);
   const link=emailOrigin()+'/organisations/invite#'+secret;
   try{await sendOrganisationInvitation(email,`You have been invited to join ${access.org.name} on QuizMint.\n\nOpen this link to accept the invitation:\n${link}\n\nSign in or create a QuizMint account using this email address, then return to the link. It expires in seven days and can be used once. If you did not expect this invitation, ignore this email.`, 'organisation-invite/'+hash,link);}
-  catch{await store.invalidateInvite(hash);return response({error:'The invitation could not be sent. Please try again.'},503);}
-  return response({ok:true},201);
+  catch{/* Keep the invitation: email can fail for a bad address while the
+   manager can still share the single-use link directly. */
+   return response({ok:true,emailSent:false,link},201);}
+  return response({ok:true,emailSent:true},201);
  }catch(error){if(error instanceof Error&&error.message==='Enter a valid email address.')return response({error:error.message},400);return response({error:'Unable to send invitation.'},400);}
 }
 export async function DELETE(req:Request){

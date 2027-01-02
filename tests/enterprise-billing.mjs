@@ -79,6 +79,12 @@ await store.upsertSubscription({organisation_id:org,stripe_customer_id:'cus_ent'
 data=await (await billing.GET(req('owner','GET',null,'?id='+org))).json();
 assert.equal(data.billing.active,false);
 assert.equal((await invite('extra@example.test')).status,201);
+// Email failure keeps the pending invitation and returns a copyable link.
+globalThis.fetch=async()=>Response.json({error:'rejected'},{status:550});
+const undelivered=await invite('fail@example.test');assert.equal(undelivered.status,201);
+const undeliveredBody=await undelivered.json();assert.equal(undeliveredBody.emailSent,false);
+assert.match(undeliveredBody.link,/^https:\/\/example\.test\/organisations\/invite#[a-f0-9]{64}$/);
+assert.equal(sql.prepare("SELECT COUNT(*) n FROM organisation_invitations WHERE email='fail@example.test'").get().n,1);
 // Unknown organisation webhook event is ignored, not errored.
 const unknown='b'.repeat(32);
 globalThis.fetch=async()=>Response.json({id:'sub_x',customer:'cus_x',status:'active',metadata:{plan:'enterprise-pilot',organisation_id:unknown},items:{data:[{quantity:5,current_period_end:Math.floor(now/1000)+1000}]}});
