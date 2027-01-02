@@ -14,6 +14,7 @@ export interface QuizStore {
   attempts(id: string, offset: number, owner: QuizOwner): Promise<any[]>;
   create(input: { id: string; quiz: Quiz; ownerId: string | null; created: string; organisationId?: string | null }): Promise<boolean>;
   setActive(id: string, active: boolean, owner: QuizOwner): Promise<void>;
+  setTheme(id: string, theme: string, owner: QuizOwner): Promise<void>;
   remove(id: string, owner: QuizOwner): Promise<boolean>;
   attempt(id: string, quizId: string): Promise<{ result: string } | null>;
   saveAttempt(input: { id: string; quizId: string; result: AttemptResult }): Promise<{ result: string } | null>;
@@ -35,6 +36,7 @@ const workerStore: QuizStore = {
     return Number(results[0]?.meta?.changes ?? (results[0] as unknown as {changes?:number})?.changes ?? 0)>0;
   },
   async setActive(id, active, owner) { await db().prepare(`UPDATE quizzes AS q SET active=? WHERE q.id=? AND ${quizAccess('q')}`).bind(active ? 1 : 0,id,...quizAccessArgs(owner)).run(); },
+  async setTheme(id, theme, owner) { await db().prepare(`UPDATE quizzes AS q SET theme=? WHERE q.id=? AND ${quizAccess('q')}`).bind(theme,id,...quizAccessArgs(owner)).run(); },
   async remove(id, owner) {
     const guard=`EXISTS(SELECT 1 FROM quizzes q WHERE q.id=? AND ${quizAccess('q')})`;
     const args=[id,...quizAccessArgs(owner)];

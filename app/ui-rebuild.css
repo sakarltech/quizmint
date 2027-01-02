@@ -85,3 +85,59 @@ h1,h2,h3{letter-spacing:-.02em}
 .qm-theme-accessible .answer .letter{background:#ffff00;color:#000;border-color:#ffff00}
 .qm-theme-accessible .answer.selected{outline:5px solid #00ffff;background:#111!important}
 .qm-theme-accessible .question-card,.qm-theme-accessible .start-card{background:#000;border:3px solid #fff;color:#fff}
+/* Medium pass: Arena lobby/toolbar, report charts, proof strip, Arena themes */
+.arena-code-block-lobby{text-align:center;padding:22px;border-radius:24px}
+.arena-code-block-lobby>strong{display:block;font-size:clamp(56px,10vw,104px);letter-spacing:.14em;line-height:1.05;font-weight:900}
+.arena-screen .arena-code-block-lobby>strong{font-size:clamp(84px,13vw,160px)}
+.arena-join-qr{display:grid;justify-items:center;gap:8px;margin-top:14px;background:#fff;padding:16px;border-radius:18px;color:var(--qm-ink)}
+.arena-join-qr small{word-break:break-all}
+.arena-player-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px 0 4px}
+.arena-player-chip{font-size:.95rem;padding:8px 14px;margin:0}
+.arena-player-chip.is-me{background:var(--qm-yellow);color:#422006}
+.arena-host-toolbar{position:sticky;top:12px;z-index:5;border-radius:var(--qm-radius);box-shadow:var(--qm-shadow);padding:14px 16px}
+.arena-host-toolbar-status{justify-content:space-between;margin-bottom:10px}
+.qm-question-report{display:grid;gap:16px;margin:14px 0}
+.qm-question-report-row{border:1px solid var(--qm-line);border-radius:14px;padding:14px 16px;background:#fff}
+.qm-question-report-row.is-hardest{border-color:#f59e0b;background:#fffbeb;box-shadow:0 0 0 2px #fde68a inset}
+.qm-hardest-chip{background:#fef3c7;color:#92400e;margin:0 0 0 8px}
+.qm-question-report-row .fine{margin:6px 0 0}
+.qm-proof{max-width:1280px;margin:auto;padding:75px 48px;display:grid;grid-template-columns:1.1fr .9fr;gap:64px;align-items:center}
+.qm-proof h2{font-size:40px;font-weight:600;line-height:1.15;letter-spacing:-1.4px;margin-top:22px}
+.qm-proof-list{list-style:none;padding:0;margin:26px 0;display:grid;gap:16px}
+.qm-proof-list li{display:flex;gap:11px;align-items:flex-start;line-height:1.65;color:var(--qm-muted,#475569)}
+.qm-proof-list svg{color:var(--qm-mint-dark);flex-shrink:0;margin-top:3px}
+.qm-proof-list strong{color:var(--qm-ink)}
+.qm-proof-actions{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.qm-proof-window{background:#fff;border:1px solid var(--qm-line);border-radius:26px;box-shadow:var(--qm-shadow);padding:24px;transform:rotate(1deg)}
+.qm-proof-window-bar{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--qm-line);padding-bottom:14px}
+.qm-proof-window-bar img{border-radius:8px}
+.qm-proof-window-bar span{margin-left:auto;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--qm-muted)}
+.qm-proof-q{font-weight:700;margin:18px 0 12px}
+.qm-proof-bars{display:grid;gap:12px}
+.qm-proof-bars span{display:block;height:16px;border-radius:999px;background:linear-gradient(90deg,var(--qm-mint-dark),var(--qm-mint))}
+.qm-proof-bars span.is-hardest{background:linear-gradient(90deg,#d97706,var(--qm-yellow))}
+.qm-proof-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.qm-proof-tags span{background:var(--qm-lilac);color:var(--qm-purple-dark);border-radius:999px;padding:5px 11px;font-size:.8rem;font-weight:700}
+@media(max-width:900px){.qm-proof{grid-template-columns:1fr;padding:55px 24px;gap:36px}.qm-proof h2{font-size:34px}}
+/* Arena age themes through lobby / play / results */
+.qm-theme-early-years .arena-option,.qm-theme-primary .arena-option{min-height:96px;font-size:1.3rem;border-radius:26px}
+.qm-theme-primary .arena-option{min-height:84px;font-size:1.15rem}
+.qm-theme-adult .arena-option{background:#fff!important;color:#123c4c;border-color:#cbd5e1;box-shadow:none}
+.qm-theme-adult .arena-option .letter{background:#ede9fe;color:#4c1d95;border-color:#c4b5fd}
+.qm-theme-accessible .arena-stage,.qm-theme-accessible .arena-leaderboard,.qm-theme-accessible .arena-host-controls{background:#000;border:3px solid #fff;color:#fff}
+.qm-theme-accessible .arena-option{min-height:96px;font-size:1.4rem;background:#000!important;color:#ffff00;border:4px solid #ffff00;box-shadow:none}
+.qm-theme-accessible .arena-option .letter{background:#ffff00;color:#000;border-color:#ffff00}
+.qm-theme-accessible .arena-option.selected{outline:5px solid #00ffff}
+.qm-theme-accessible .arena-player-chip{background:#000;color:#ffff00;border:2px solid #ffff00}
+.qm-theme-accessible .arena-code-block{background:#000;color:#fff;border:3px solid #ffff00}
+.qm-theme-accessible .arena-code-block>strong{color:#ffff00}
+@media(prefers-reduced-motion:reduce){.qm-proof-window{transform:none}.arena-host-toolbar{position:static}}
+.qm-age-picker{border:2px solid #c4b5fd;background:linear-gradient(180deg,#faf5ff,#fff);border-radius:20px;padding:20px;margin:0 0 20px}
+.qm-age-picker legend{padding:0 8px;display:grid;gap:2px}
+.qm-age-picker legend strong{font-size:1.45rem;letter-spacing:-.02em}
+.qm-age-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.qm-age-card{display:grid;gap:3px;border:2px solid var(--qm-line);border-radius:16px;padding:14px;cursor:pointer;background:#fff}
+.qm-age-card input{width:20px;height:20px;accent-color:var(--qm-purple)}
+.qm-age-card.selected{border-color:var(--qm-purple);box-shadow:0 0 0 3px #ddd6fe}
+.qm-age-card:focus-within{outline:3px solid var(--qm-yellow);outline-offset:2px}
+.qm-age-card.qm-theme-accessible{background:#000;color:#fff}

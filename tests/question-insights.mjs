@@ -13,8 +13,8 @@ const insights = questionInsights([
  {result:'invalid'},
 ]);
 assert.deepEqual(insights, [
- {prompt:'Same question',responses:1,incorrect:1},
- {prompt:'Same question',responses:2,incorrect:1},
- {prompt:'Other question',responses:1,incorrect:0},
+ {prompt:'Same question',responses:1,incorrect:1,correct:0,percentCorrect:0},
+ {prompt:'Same question',responses:2,incorrect:1,correct:1,percentCorrect:50},
+ {prompt:'Other question',responses:1,incorrect:0,correct:1,percentCorrect:100},
 ]);
 console.log('Question insights separate edited questions and ignore invalid historical results.');

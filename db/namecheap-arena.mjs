@@ -10,9 +10,9 @@ export function arenaRepository(pool) {
     async list(ownerId) { return rows(pool, 'SELECT code,title,mode,status,created,expires FROM arena_rooms WHERE owner_id=? ORDER BY created DESC LIMIT 50', [ownerId]); },
     async room(code, now) { return (await rows(pool, 'SELECT * FROM arena_rooms WHERE code=? AND expires>?', [code, now]))[0] || null; },
     async participant(code, tokenHash) { return (await rows(pool, 'SELECT id,name FROM arena_players WHERE room_code=? AND token_hash=?', [code, tokenHash]))[0] || null; },
-    async create({ code, ownerId, title, quizId, questions, mode, seconds, now, expires }) {
+    async create({ code, ownerId, title, quizId, questions, mode, seconds, now, expires, theme = 'secondary' }) {
       try {
-        await pool.execute("INSERT INTO arena_rooms(code,owner_id,title,quiz_id,questions,mode,seconds,status,question_index,deadline,remaining,version,created,expires) VALUES(?,?,?,?,?,?,?,'lobby',-1,0,0,0,?,?)", [code, ownerId, title, quizId, questions, mode, seconds, now, expires]);
+        await pool.execute("INSERT INTO arena_rooms(code,owner_id,title,quiz_id,questions,mode,seconds,status,question_index,deadline,remaining,version,created,expires,theme) VALUES(?,?,?,?,?,?,?,'lobby',-1,0,0,0,?,?,?)", [code, ownerId, title, quizId, questions, mode, seconds, now, expires, theme]);
         return true;
       } catch (error) { if (error?.code === 'ER_DUP_ENTRY') return false; throw error; }
     },

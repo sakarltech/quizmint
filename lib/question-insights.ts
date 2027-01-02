@@ -14,5 +14,5 @@ export function questionInsights(attempts: {result?: string}[]) {
    groups.set(key, group);
   }
  }
- return [...groups.values()].sort((a,b) => b.incorrect / b.responses - a.incorrect / a.responses || b.responses - a.responses || a.prompt.localeCompare(b.prompt));
+ return [...groups.values()].map(g=>({...g,correct:g.responses-g.incorrect,percentCorrect:g.responses?Math.round((g.responses-g.incorrect)/g.responses*100):0})).sort((a,b) => b.incorrect / b.responses - a.incorrect / a.responses || b.responses - a.responses || a.prompt.localeCompare(b.prompt));
 }

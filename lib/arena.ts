@@ -1,10 +1,10 @@
 import {nativeArenaStore} from './arena-store';
 import {administrator,db} from './server';
 import {creator,digest} from './accounts';
-import {publicQuestion,type Question} from './quiz';
+import {publicQuestion,quizTheme,type Question,type QuizTheme} from './quiz';
 import {decodeArenaAnswer} from './arena-answer.mjs';
 export type ArenaStatus='lobby'|'question'|'paused'|'reveal'|'finished';
-export type ArenaRoom={code:string;owner_id:string;title:string;quiz_id:string;questions:string;mode:'individual'|'team';seconds:number;status:ArenaStatus;question_index:number;deadline:number;remaining:number;version:number;created:number;expires:number};
+export type ArenaRoom={code:string;owner_id:string;title:string;quiz_id:string;questions:string;mode:'individual'|'team';seconds:number;status:ArenaStatus;question_index:number;deadline:number;remaining:number;version:number;created:number;expires:number;theme?:QuizTheme|string};
 export const ARENA_LIMIT=100;
 const leaderboardCache=new Map<string,{expires:number;value:Promise<any[]>}>();
 export function invalidateArena(code:string){for(const key of leaderboardCache.keys())if(key.startsWith(code+':'))leaderboardCache.delete(key);}
@@ -40,5 +40,5 @@ export async function arenaState(r:ArenaRoom,player:{id:string;name:string}|null
  const answered=native?{n:await native.answerCount(r.code,r.question_index)}:await db().prepare('SELECT COUNT(*) AS n FROM arena_answers WHERE room_code=? AND question_index=?').bind(r.code,r.question_index).first<{n:number}>();
  const mine=player?(native?await native.selected(r.code,player.id,r.question_index):await db().prepare('SELECT selected FROM arena_answers WHERE room_code=? AND player_id=? AND question_index=?').bind(r.code,player.id,r.question_index).first<{selected:number}>()):null;
  const q=questions[r.question_index];const revealed=r.status==='reveal'||r.status==='finished';
- return {code:r.code,title:r.title,mode:r.mode,seconds:r.seconds,status:r.status,index:r.question_index,total:questions.length,deadline:r.deadline,remaining:r.remaining,version:r.version,expires:r.expires,serverNow:Date.now(),limit:ARENA_LIMIT,players:leaders.length,answered:answered?.n||0,leaderboard:leaders,me:player?{...player,selected:mine?decodeArenaAnswer(mine.selected):null}:null,question:q&&r.status!=='lobby'?{...publicQuestion(q),...(revealed?{correct:q.correct,explanation:q.explanation}:{})}:null,...(isHost?{isHost:true}:{})};
+ return {code:r.code,title:r.title,theme:quizTheme(r.theme),mode:r.mode,seconds:r.seconds,status:r.status,index:r.question_index,total:questions.length,deadline:r.deadline,remaining:r.remaining,version:r.version,expires:r.expires,serverNow:Date.now(),limit:ARENA_LIMIT,players:leaders.length,answered:answered?.n||0,leaderboard:leaders,me:player?{...player,selected:mine?decodeArenaAnswer(mine.selected):null}:null,question:q&&r.status!=='lobby'?{...publicQuestion(q),...(revealed?{correct:q.correct,explanation:q.explanation}:{})}:null,...(isHost?{isHost:true}:{})};
 }

@@ -1,0 +1,1 @@
+ALTER TABLE arena_rooms ADD COLUMN theme VARCHAR(32) NOT NULL DEFAULT 'secondary';

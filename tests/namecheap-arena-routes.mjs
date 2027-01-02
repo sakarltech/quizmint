@@ -25,7 +25,7 @@ try {
     sql.prepare('INSERT INTO creator_sessions VALUES(?,?,?)').run(hash(token), id, Date.now() + 600000);
   }
   const question = { prompt: 'Two plus two?', options: ['1', '2', '3', '4'], correct: 3, explanation: 'Four.', image: { id: 'synthetic-image', alt: 'Test visual' } };
-  for (const owner of ['owner', 'other']) sql.prepare('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id) VALUES(?,?,?,?,?,?,?)').run('quiz-' + owner, 'Test quiz', 'Maths', 'Test', JSON.stringify([question, { ...question, prompt: 'Another question?', correct: [0,3] }]), 'now', owner);
+  for (const owner of ['owner', 'other']) sql.prepare('INSERT INTO quizzes(id,title,subject,description,questions,created,owner_id,theme) VALUES(?,?,?,?,?,?,?,?)').run('quiz-' + owner, 'Test quiz', 'Maths', 'Test', JSON.stringify([question, { ...question, prompt: 'Another question?', correct: [0,3] }]), 'now', owner, 'primary');
   const request = (path, method = 'GET', data, headers = {}, origin = root) => new Request(root + path, { method, headers: { ...headers, Origin: origin, 'Content-Type': 'application/json' }, ...(data ? { body: JSON.stringify(data) } : {}) });
   const event = { quizId: 'quiz-owner', title: 'Knowledge Cup', mode: 'individual', seconds: 30 };
   assert.equal((await arena.GET(request('/api/arena'))).status, 401);
@@ -46,7 +46,7 @@ try {
   assert.equal((await call('POST', { action: 'join', name: 'mINTY', avatar: '🐼', token: secondToken })).status, 409);
   assert.equal((await call('POST', { action: 'join', name: 'Bright', token: secondToken })).status, 201);
   let state = await (await call('GET', null, guest(playerToken))).json();
-  assert.equal(state.players, 2); assert.equal(state.me.name, '🦊 Minty'); assert.ok(state.leaderboard.some(player => player.name === '🦊 Minty')); assert.equal(state.question, null);
+  assert.equal(state.theme, 'primary', 'Arena state carries the quiz age theme'); assert.equal(state.players, 2); assert.equal(state.me.name, '🦊 Minty'); assert.ok(state.leaderboard.some(player => player.name === '🦊 Minty')); assert.equal(state.question, null);
   assert.equal((await call('GET', null, guest('c'.repeat(64)))).status, 401);
   assert.equal((await call('PATCH', { action: 'start', version: 0 }, host)).status, 200);
   assert.equal((await call('PATCH', { action: 'start', version: 0 }, host)).status, 409);
@@ -70,7 +70,7 @@ try {
   assert.equal((await call('POST', { action: 'answer', index: 0, selected: 3 }, guest(secondToken))).status, 409);
   assert.equal((await call('PATCH', { action: 'next', version: state.version }, host)).status, 200);
   sql.prepare('DELETE FROM quizzes WHERE id=?').run('quiz-owner');
-  state = await (await call('GET')).json(); assert.equal(state.question.prompt, 'Another question?', 'Room snapshot survives source deletion');
+  state = await (await call('GET')).json(); assert.equal(state.question.prompt, 'Another question?', 'Room snapshot survives source deletion'); assert.equal(state.theme, 'primary', 'Theme snapshot survives source deletion');
   assert.equal(state.question.multiSelect, true);
   assert.ok(!('correct' in state.question));
   const multi = await call('POST', { action: 'answer', index: 1, selected: [3,0] }, guest(playerToken));

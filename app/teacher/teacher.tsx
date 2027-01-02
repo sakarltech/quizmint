@@ -1,6 +1,8 @@
 "use client";
 import QuizCover from '../../components/quiz-cover';
 import ProgressBar from '../../components/progress-bar';
+import QuestionReport from '../../components/question-report';
+import AgeThemePicker,{AGE_THEMES} from '../../components/age-theme-picker';
 import { answerOptions, toggleAnswer } from "../../lib/quiz";
 
 import Brand from "../../components/brand";
@@ -201,6 +203,7 @@ export default function Teacher({
       description: current.description || quiz.description || "",
       subject: current.subject || quiz.subject || "",
       questions: quiz.questions,
+      theme: quiz.theme || current.theme || "secondary",
     }));
     setShowAI(false);
     setMessage(
@@ -481,6 +484,7 @@ export default function Teacher({
                           <BarChart3 size={16} /> Results
                         </button>}
                       </div>
+                      <label className="fine">Age group (quiz settings)<select className="workspace-select" aria-label={"Age group for "+q.title} value={q.theme||"secondary"} disabled={busy} onChange={(e)=>action(async()=>{await api("/api/teacher",{method:"PATCH",body:JSON.stringify({id:q.id,theme:e.target.value})});await login();setMessage("Age group updated. Learners will see the new theme when they play.");})}>{AGE_THEMES.map(t=><option key={t.value} value={t.value}>{t.label} · {t.ages}</option>)}</select></label>
                       <div className="card-bottom">
                         <a
                           className="text-link"
@@ -614,6 +618,8 @@ export default function Teacher({
                   quizTitle={draft.title}
                   quizDescription={draft.description}
                   organisationId={organisationId}
+                  theme={draft.theme||"secondary"}
+                  onThemeChange={(theme:string)=>setDraft((current:any)=>({...current,theme}))}
                   onGenerated={useAIDraft}
                 />
               </div>
@@ -665,6 +671,7 @@ export default function Teacher({
                 }}
               >
                 <section className="editor-card">
+                  <AgeThemePicker value={draft.theme||"secondary"} title={draft.title} onChange={(theme)=>setDraft({...draft,theme})}/>
                   {!adminMode && organisations.length > 0 && <label>Save quiz to<select className="workspace-select" value={organisationId} onChange={e=>setOrganisationId(e.target.value)}><option value="">Personal workspace</option>{organisations.map(org=><option key={org.id} value={org.id}>{org.name}</option>)}</select><span className="fine">Organisation quizzes stay with the organisation if you leave. Organisation owners and admins can manage them; individual learner results remain with the creator. Select the organisation before generating with AI to use its Enterprise unlimited allowance.</span></label>}
                   <div className="two-fields">
                     <label>
@@ -690,18 +697,6 @@ export default function Teacher({
                       />
                     </label>
                   </div>
-                  <label>
-                    Age-group theme
-                    <select value={draft.theme||"secondary"} onChange={(e)=>setDraft({...draft,theme:e.target.value})}>
-                      <option value="early-years">Early Years (ages 3–5) — playful &amp; big</option>
-                      <option value="primary">Primary (ages 5–11) — bright &amp; friendly</option>
-                      <option value="secondary">Secondary (ages 11–16) — bold &amp; energetic</option>
-                      <option value="adult">Sixth Form / Adult / Professional — clean</option>
-                      <option value="accessible">Accessible — high contrast, large text</option>
-                    </select>
-                    <span className="fine">Sets fonts, colours and answer-tile size when learners play.</span>
-                  </label>
-                  <div className={"qm-theme-preview qm-theme-"+(draft.theme||"secondary")} aria-label="Theme preview"><strong>{draft.title||"Your quiz title"}</strong><span className="answer"><span className="letter">A</span><span>Example answer</span></span></div>
                   <label>
                     Participant instructions
                     <textarea
@@ -918,7 +913,7 @@ export default function Teacher({
             {insights.length > 0 && <section className="editor-card">
               <h2>Questions to review</h2>
               <p className="fine">Based on submissions on this page. Edited question versions are counted separately.</p>
-              <ol>{insights.map((item, index) => <li key={index}>{item.prompt} — {item.incorrect} of {item.responses} incorrect ({Math.round(item.incorrect / item.responses * 100)}%)</li>)}</ol>
+              <QuestionReport insights={insights}/>
             </section>}
             <div className="table-card">
               <table>
