@@ -1,6 +1,7 @@
 // Enterprise: £29.99/month covers the first five teacher seats; each
 // additional teacher seat is £5/month (Stripe tiered price, tax inclusive;
 // Sakarltech is not VAT registered, so these are the final prices).
+export const maxOwnedOrganisations=5;
 export const enterprisePilot = { monthlyAmount:2999, teacherSeats:5, additionalSeatAmount:500, lookupKey:'quizmint_enterprise_seats_monthly_v1' } as const;
 export type OrganisationSubscription={organisation_id:string;stripe_customer_id:string|null;stripe_subscription_id:string|null;status:string;seat_limit:number;current_period_end:number;cancel_at_period_end:number;updated_at:number};
 export type OrganisationEntitlement={active:boolean;status:string|null;seatLimit:number|null;seatsUsed:number;currentPeriodEnd:number|null;cancelAtPeriodEnd:boolean;hasCustomer:boolean};

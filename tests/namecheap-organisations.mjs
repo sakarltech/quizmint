@@ -90,3 +90,19 @@ test('MariaDB enterprise seats are enforced on invite and accept, and released o
  assert.equal(read.seat_limit,5);assert.equal(read.current_period_end,9000);
  assert.equal(await repo.seatsUsed('org',1000),members+pending);
 });
+
+test('MariaDB self-serve creation makes the creator owner and enforces the owned limit',async()=>{
+ const orgs=new Map(),owned=[];
+ const connection={async beginTransaction(){},async commit(){},async rollback(){},release(){},async execute(query,args){
+  if(query.startsWith('SELECT id FROM creator_users'))return [args[0]==='user'?[{id:'user'}]:[]];
+  if(query.startsWith('SELECT organisation_id FROM organisation_members'))return [owned.map(id=>({organisation_id:id}))];
+  if(query.startsWith('INSERT INTO organisations')){orgs.set(args[0],args[1]);return [{affectedRows:1}];}
+  if(query.startsWith('INSERT INTO organisation_members')){assert.equal(args[1],'user');owned.push(args[0]);return [{affectedRows:1}];}
+  throw Error('Unexpected query: '+query);
+ }};
+ const repo=organisationRepository({getConnection:async()=>connection});
+ assert.equal(await repo.create('org0','Ghost','missing-user',1000,5),false,'Unknown users cannot create');
+ for(let n=1;n<=5;n++)assert.equal(await repo.create('org'+n,'Owned '+n,'user',1000+n,5),true);
+ assert.equal(await repo.create('org6','One too many','user',2000,5),false,'Sixth owned organisation is refused');
+ assert.equal(orgs.size,5);assert.deepEqual(owned,['org1','org2','org3','org4','org5']);
+});

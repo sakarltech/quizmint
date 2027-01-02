@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('wrangler/package.json'))('esbuild');
+const bundle=await build({entryPoints:['lib/return-to.ts'],bundle:true,platform:'node',format:'esm',write:false});
+const {safeReturnTo}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+assert.equal(safeReturnTo('/organisations?create=1'),'/organisations?create=1');
+assert.equal(safeReturnTo('/organisations'),'/organisations');
+assert.equal(safeReturnTo('/teacher#top'),'/teacher#top');
+for(const bad of ['https://evil.test','//evil.test','/\\evil.test','\\\\evil.test','javascript:alert(1)','organisations','',null,undefined,42,'/login','/login?returnTo=/teacher','/api/auth/google/start','/organi sations','/'+'x'.repeat(600)])assert.equal(safeReturnTo(bad),null,String(bad));
+console.log('Post-sign-in returnTo accepts only same-site paths outside the sign-in flow.');

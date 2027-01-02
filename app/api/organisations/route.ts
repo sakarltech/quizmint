@@ -1,4 +1,5 @@
-import {creator} from '../../../lib/accounts';
+import {creator,throttle} from '../../../lib/accounts';
+import {maxOwnedOrganisations} from '../../../lib/enterprise-plan';
 import {body,response,sameOrigin} from '../../../lib/server';
 import {organisationStore} from '../../../lib/organisation-store';
 export const dynamic='force-dynamic';
@@ -15,7 +16,17 @@ export async function GET(req:Request){
  const members=organisation.role==='teacher'?[]:await store.members(id,user.id);
  return response({organisation,members});
 }
-export async function POST(){return response({error:'Only a QuizMint administrator can create an organisation.'},403);}
+export async function POST(req:Request){
+ if(!sameOrigin(req))return response({error:'Invalid origin.'},403);
+ const user=await account(req);if(!user)return response({error:'Sign in to your creator account.'},401);
+ try{
+  if(!await throttle('organisation-create:'+user.id,10))return response({error:'Please wait before creating more organisations.'},429);
+  const input=await body(req,2000),organisationName=name(input.name),id=crypto.randomUUID().replaceAll('-',''),now=Date.now();
+  const created=await (await organisationStore()).create(id,organisationName,user.id,now,maxOwnedOrganisations);
+  if(!created)return response({error:`You already own ${maxOwnedOrganisations} organisations, the most one account can own. Contact QuizMint if you need more.`},409);
+  return response({organisation:{id,name:organisationName,created:now,role:'owner'}},201);
+ }catch(error){if(error instanceof Error&&error.message.startsWith('Enter an organisation name'))return response({error:error.message},400);return response({error:'Unable to create organisation.'},400);}
+}
 export async function PATCH(req:Request){
  if(!sameOrigin(req))return response({error:'Invalid origin.'},403);
  const user=await account(req);if(!user)return response({error:'Sign in to your creator account.'},401);

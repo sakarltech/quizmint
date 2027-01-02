@@ -4,7 +4,8 @@ import Brand from "../../components/brand";
 import { useEffect, useState } from "react";
 import {handoverKind,handoverPath,handoverStorageKey} from "../../lib/organisation-handover";
 import { CheckCircle2 } from "lucide-react";
-export default function Login({ googleEnabled, googleNotice }: { googleEnabled: boolean; googleNotice?: string }) {
+export default function Login({ googleEnabled, googleNotice, returnTo }: { googleEnabled: boolean; googleNotice?: string; returnTo?: string | null }) {
+  const organisationCreate = returnTo === "/organisations?create=1";
   const [mode, setMode] = useState<"login" | "register">("login"),
     [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
@@ -29,8 +30,9 @@ export default function Login({ googleEnabled, googleNotice }: { googleEnabled: 
               : "Your creator workspace."}
           </h1>
           <p className="lead">
-            Create quizzes and surveys, share participant links and review
-            responses.
+            {organisationCreate
+              ? "Sign in or create a free account to set up your organisation. No individual plan is needed — organisation billing is separate, and you will land straight back at organisation creation."
+              : "Create quizzes and surveys, share participant links and review responses."}
           </p>
           {mode === "register" && (
             <div className="auth-benefit">
@@ -57,7 +59,7 @@ export default function Login({ googleEnabled, googleNotice }: { googleEnabled: 
             >
               Create account
             </button>
-            {googleEnabled && <GoogleSignInButton compact/>}
+            {googleEnabled && <GoogleSignInButton compact returnTo={returnTo}/>}
           </div>
           {googleEnabled && (
             <p className="fine">
@@ -87,7 +89,7 @@ export default function Login({ googleEnabled, googleNotice }: { googleEnabled: 
                 ).get("next");
                 const continuation=resumeHandover(destination);
                 window.location.assign(
-                  x.isAdmin ? "/admin" : continuation || (destination === "surveys"
+                  continuation || returnTo || (x.isAdmin ? "/admin" : destination === "surveys"
                     ? "/surveys"
                     : destination === "admin"
                       ? "/admin"

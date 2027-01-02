@@ -42,7 +42,17 @@ for(const [i,id] of ['owner','admin','teacher','outsider','invitee','expired','r
 const root='https://example.test';
 function req(user,method='GET',data,query='',origin=root){return new Request(root+'/api/organisations'+query,{method,headers:{Origin:origin,...(user?{cookie:'__Host-quiz_session='+tokens[user]}:{}),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});}
 assert.equal((await api.GET(req(null))).status,401);
-assert.equal((await api.POST(req('owner','POST',{name:'School'}))).status,403, 'Creators cannot create organisations');
+assert.equal((await api.POST(req(null,'POST',{name:'School'}))).status,401,'Visitors cannot create organisations');
+assert.equal((await api.POST(req('owner','POST',{name:'School'},'','https://evil.test'))).status,403);
+assert.equal((await api.POST(req('owner','POST',{name:' '}))).status,400);
+assert.equal((await api.POST(req('owner','POST',{name:'x'.repeat(121)}))).status,400);
+const selfServe=await api.POST(req('owner','POST',{name:' Self Serve School '}));assert.equal(selfServe.status,201,'Any signed-in user can create an organisation');
+const selfServeOrg=(await selfServe.json()).organisation;assert.equal(selfServeOrg.name,'Self Serve School');assert.equal(selfServeOrg.role,'owner');
+assert.equal(sql.prepare('SELECT role FROM organisation_members WHERE organisation_id=? AND user_id=?').get(selfServeOrg.id,'owner').role,'owner','Creator becomes owner immediately');
+assert.ok((await (await api.GET(req('owner'))).json()).organisations.some(o=>o.id===selfServeOrg.id&&o.role==='owner'));
+for(let n=1;n<=5;n++)assert.equal((await api.POST(req('expired','POST',{name:'Owned '+n}))).status,201);
+const overLimit=await api.POST(req('expired','POST',{name:'One too many'}));assert.equal(overLimit.status,409,'Owned-organisation limit is enforced');assert.match((await overLimit.json()).error,/already own 5/);
+assert.equal(sql.prepare("SELECT COUNT(*) n FROM organisation_members WHERE user_id='expired' AND role='owner'").get().n,5);
 assert.equal((await platform.POST(req('owner','POST',{name:'School',email:'owner@example.test'}))).status,403);
 assert.equal((await platform.GET(req('owner'))).status,403);
 assert.equal((await claimApi.POST(req(null,'POST',{token:'a'.repeat(64)}))).status,401);
@@ -232,4 +242,4 @@ assert.equal((await api.DELETE(req('owner','DELETE',{id,userId:'invitee'}))).sta
 assert.equal((await classes.GET(req('invitee','GET',null,'?class='+classId))).status,404,'Removed teachers lose roster access');
 assert.equal((await classes.DELETE(req('invitee','DELETE',{class:classId,learner:learnerId}))).status,404);
 assert.deepEqual((await (await assignments.GET(req('invitee','GET',null,'?assignment='+assignmentId))).json()).recipients,[],'Removed teachers cannot view learner results');
-console.log('Organisation creation, isolation, role management, owner protection and removal checks passed.');
+console.log('Self-serve organisation creation, owned limit, admin provisioning, isolation, role management, owner protection and removal checks passed.');
