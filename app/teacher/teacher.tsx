@@ -1,4 +1,5 @@
 "use client";
+import QuizCover from '../../components/quiz-cover';
 import { answerOptions, toggleAnswer } from "../../lib/quiz";
 
 import Brand from "../../components/brand";
@@ -440,7 +441,7 @@ export default function Teacher({
                 </div>
                 <div className="quiz-grid">
                   {quizzes.map((q) => (
-                    <article className="quiz-library-card" key={q.id}>
+                    <article className="quiz-library-card" key={q.id}><QuizCover subject={q.subject} title={q.title}/>
                       <div className="row between">
                         <span className="pill">{q.subject || "GENERAL"}</span>
                         <span

@@ -1,0 +1,10 @@
+import assert from 'node:assert';import fs from 'node:fs';
+const css=fs.readFileSync('app/ui-rebuild.css','utf8');
+assert(css.includes('--qm-purple'));assert(css.includes('.answer:nth-child(1)'));assert(css.includes('▲'));assert(css.includes('.qm-skeleton'));assert(css.includes('prefers-reduced-motion'));
+assert(fs.readFileSync('app/layout.tsx','utf8').includes('ui-rebuild.css'));
+assert(fs.readFileSync('components/internal-design.tsx','utf8').includes('qm-sidebar-create'));
+assert(fs.readFileSync('components/internal-design.tsx','utf8').includes('/organisations'));
+assert(fs.readFileSync('app/library/library.tsx','utf8').includes('Templates for busy classrooms'));
+assert(fs.readFileSync('app/teacher/ai-builder.tsx','utf8').includes('Free AI questions remaining'));
+assert(fs.readFileSync('app/organisations/workspace.tsx','utf8').includes('Assignment completion'));
+console.log('ui-rebuild tests pass');
