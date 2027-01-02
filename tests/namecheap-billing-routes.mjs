@@ -43,6 +43,8 @@ try {
   globalThis.fetch=async url=>{assert.equal(url,'https://api.stripe.com/v1/subscriptions/sub_fixture');return Response.json({id:'sub_fixture',metadata:{plan:'monthly',user_id:'creator'},status:'active',customer:'cus_fixture',current_period_end:end});};
   assert.equal((await call({subscription:'sub_fixture'},'invoice.paid')).status,200);
   assert.equal(fixture.sql.prepare('SELECT subscription_end FROM ai_wallets WHERE user_id=?').get('creator').subscription_end,end*1000);
+  assert.equal((await call({metadata:{user_id:'creator',plan:'enterprise'},customer:'cus_fixture'},'customer.subscription.deleted')).status,200);
+  assert.equal(fixture.sql.prepare('SELECT subscription_end FROM ai_wallets WHERE user_id=?').get('creator').subscription_end,end*1000);
   assert.equal((await call({metadata:{user_id:'creator'},customer:'wrong_customer'},'customer.subscription.deleted')).status,200);
   assert.equal(fixture.sql.prepare('SELECT subscription_end FROM ai_wallets WHERE user_id=?').get('creator').subscription_end,end*1000);
   assert.equal((await call({metadata:{user_id:'creator'},customer:'cus_fixture'},'customer.subscription.deleted')).status,200);
