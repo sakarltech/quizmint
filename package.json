@@ -58,7 +58,8 @@
     "admin:setup:namecheap": "node --env-file-if-exists=.env.namecheap scripts/setup-namecheap-admin.mjs",
     "test:namecheap-built": "node scripts/test-namecheap-built.mjs",
     "admin:check:namecheap": "node --env-file-if-exists=.env.namecheap scripts/check-namecheap-admin.mjs",
-    "admin:migrate-users:namecheap": "node --env-file-if-exists=.env.namecheap scripts/migrate-namecheap-admin-users.mjs"
+    "admin:migrate-users:namecheap": "node --env-file-if-exists=.env.namecheap scripts/migrate-namecheap-admin-users.mjs",
+    "test:enterprise": "node tests/enterprise-billing.mjs && node --test tests/namecheap-organisations.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

@@ -14,6 +14,8 @@ import {
 import { response, sameOrigin } from "../../../../lib/server";
 import { freeAllowancePeriod } from "../../../../lib/free-allowance";
 import { allocation } from "../../../../lib/ai-plans";
+import { organisationStore } from "../../../../lib/organisation-store";
+import { enterpriseEntitlement } from "../../../../lib/enterprise-plan";
 import { throttle } from "../../../../lib/accounts";
 import { validateQuiz } from "../../../../lib/quiz";
 import { validateSurvey } from "../../../../lib/survey";
@@ -424,11 +426,29 @@ export async function POST(req: Request) {
     // Recover a timed-out reservation atomically before accepting the next request.
     if (w.lock_id) await refundReservation(u.id, w.lock_id, true);
     const current = await wallet(u.id);
+    // Unlimited AI for organisation quizzes: only when the teacher selects an
+    // organisation they belong to and it has an active enterprise subscription.
+    const organisationId = String(form.get("organisationId") || "");
+    let organisationUnlimited = false;
+    if (organisationId && !u.id.startsWith("admin:")) {
+      if (!/^[a-f0-9]{32}$/.test(organisationId))
+        throw Error("Choose a valid organisation workspace.");
+      const store = await organisationStore();
+      const org = await store.detail(organisationId, u.id);
+      if (!org) throw Error("Organisation not found or membership has changed.");
+      organisationUnlimited = enterpriseEntitlement(
+        await store.subscription(organisationId),
+        0,
+        Date.now(),
+      ).active;
+    }
     const charge = allocation(
       current.free_remaining,
       current.credits,
       count,
-      u.id.startsWith("admin:") || current.subscription_end > Date.now(),
+      u.id.startsWith("admin:") ||
+        current.subscription_end > Date.now() ||
+        organisationUnlimited,
     );
     const now = Date.now();
     const periodStart = freeAllowancePeriod(now).start;

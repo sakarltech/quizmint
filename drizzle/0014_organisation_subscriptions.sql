@@ -1,0 +1,1 @@
+CREATE TABLE organisation_subscriptions (organisation_id TEXT PRIMARY KEY NOT NULL REFERENCES organisations(id) ON DELETE CASCADE, stripe_customer_id TEXT, stripe_subscription_id TEXT UNIQUE, status TEXT NOT NULL, seat_limit INTEGER NOT NULL, current_period_end INTEGER NOT NULL DEFAULT 0, cancel_at_period_end INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL);

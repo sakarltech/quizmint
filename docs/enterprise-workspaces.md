@@ -65,3 +65,38 @@ Teachers send links from the assignment screen and can retry failed delivery. Li
 The teacher sees delivery status, individual scores and question-level results. Organisation owners and admins see organisation-wide aggregate counts and average scores, with averages withheld until at least five submissions; counts represent assignment recipients rather than distinct learners. An organisation admin cannot inspect a teacher’s individual assignment results. Removing a teacher removes their management access, but their group and its assignment data remain; ownership transfer and admin access to individual records are not implemented.
 
 Sending requires the configured QuizMint account email service and an HTTPS application origin. Assignment mail has a separate 1,000-message-per-day service limit, and requests are rate-limited per teacher and recipient. Keep the page open while sending a batch and retry remaining learners if interrupted. Deployment requires verifying the migrations and a real email delivery path; tests use an in-memory database and mock transport, not a live database or email service.
+
+## Enterprise subscription billing
+
+Enterprise is £29.99/month covering the first five teacher seats, then
+£5/month per additional teacher seat (Stripe tiered price
+`quizmint_enterprise_seats_monthly_v1`, tax inclusive; Sakarltech is not VAT
+registered, so no VAT is added). The organisation owner subscribes from
+Organisation billing, choosing a seat count (minimum five, at least the
+current members plus pending invitations); checkout quantity equals seats and
+Stripe applies the tiers. The server asserts the live price still matches
+these terms before creating a session.
+
+Provisioning is webhook-only (`checkout.session.completed`,
+`customer.subscription.updated/deleted`, `invoice.paid`,
+`invoice.payment_failed` on the existing signed webhook) and idempotent:
+`organisation_subscriptions` holds one row per organisation mirroring Stripe
+status, seat limit (= subscription quantity), period end and cancellation
+flag. Events for unknown organisations are logged and ignored. Owners manage
+or cancel through the Stripe billing portal; seat changes made there flow
+back through subscription webhooks.
+
+Entitlement: trialing/active subscriptions are entitled; past_due and
+canceled keep access until the period ends, then seats and AI revert without
+deleting any data. While entitled, invitations and acceptances cannot exceed
+the seat limit (pending invitations reserve seats). Organisations without a
+subscription keep today's manual pilot behaviour with no seat limit.
+Enterprise members generating AI questions for a selected organisation
+workspace get unlimited AI; personal generation still uses their own
+allowance.
+
+Deployment: apply `drizzle/0014_organisation_subscriptions.sql` (D1) or run
+`npm run db:migrate:organisations:namecheap -- --database=YOUR_DATABASE --apply`
+(MariaDB, creates the table via `migrations/mariadb/0006_organisation_subscriptions.sql`),
+and ensure `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are set in the
+server environment with the webhook endpoint subscribed to the events above.

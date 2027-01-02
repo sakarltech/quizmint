@@ -610,6 +610,7 @@ export default function Teacher({
                   adminMode={adminMode}
                   quizTitle={draft.title}
                   quizDescription={draft.description}
+                  organisationId={organisationId}
                   onGenerated={useAIDraft}
                 />
               </div>
@@ -661,7 +662,7 @@ export default function Teacher({
                 }}
               >
                 <section className="editor-card">
-                  {!adminMode && organisations.length > 0 && <label>Save quiz to<select className="workspace-select" value={organisationId} onChange={e=>setOrganisationId(e.target.value)}><option value="">Personal workspace</option>{organisations.map(org=><option key={org.id} value={org.id}>{org.name}</option>)}</select><span className="fine">Organisation quizzes stay with the organisation if you leave. Organisation owners and admins can manage them; individual learner results remain with the creator.</span></label>}
+                  {!adminMode && organisations.length > 0 && <label>Save quiz to<select className="workspace-select" value={organisationId} onChange={e=>setOrganisationId(e.target.value)}><option value="">Personal workspace</option>{organisations.map(org=><option key={org.id} value={org.id}>{org.name}</option>)}</select><span className="fine">Organisation quizzes stay with the organisation if you leave. Organisation owners and admins can manage them; individual learner results remain with the creator. Select the organisation before generating with AI to use its Enterprise unlimited allowance.</span></label>}
                   <div className="two-fields">
                     <label>
                       Quiz title

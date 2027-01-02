@@ -48,6 +48,7 @@ test('MariaDB invitations require a current manager and cannot be reused',async(
   if(query.startsWith('SELECT organisation_id,email,invited_by'))return [invite&&args[0]==='hash'?[{...invite}]:[]];
   if(query.startsWith('SELECT role FROM organisation_members'))return [sender?[{role:'admin'}]:[]];
   if(query.startsWith('SELECT user_id FROM organisation_members'))return [member?[{user_id:'teacher'}]:[]];
+  if(query.startsWith('SELECT status,seat_limit'))return [[]];
   if(query.startsWith('INSERT INTO organisation_members')){member=true;return [{affectedRows:1}];}
   if(query.startsWith('UPDATE organisation_invitations')){invite.used_at=args[0];return [{affectedRows:1}];}
   throw Error('Unexpected query: '+query);
@@ -58,4 +59,34 @@ test('MariaDB invitations require a current manager and cannot be reused',async(
  sender=false;assert.equal(await repo.acceptInvite('hash','teacher@example.test','teacher',1000),false);
  sender=true;assert.equal(await repo.acceptInvite('hash','teacher@example.test','teacher',1000),true);
  assert.equal(await repo.acceptInvite('hash','teacher@example.test','teacher',1001),false);
+});
+
+test('MariaDB enterprise seats are enforced on invite and accept, and released on lapse',async()=>{
+ let sub={status:'active',seat_limit:2,current_period_end:9000},members=1,pending=1,stored=null;
+ const connection={async beginTransaction(){},async commit(){},async rollback(){},release(){},async execute(query,args){
+  if(query.startsWith('SELECT id FROM organisations'))return [[{id:'org'}]];
+  if(query.startsWith('SELECT role FROM organisation_members'))return [[{role:'owner'}]];
+  if(query.startsWith('SELECT m.user_id FROM organisation_members'))return [[]];
+  if(query.startsWith('SELECT status,seat_limit'))return [sub?[{...sub}]:[]];
+  if(query.startsWith('SELECT (SELECT COUNT(*) FROM organisation_members'))return [[{members,pending}]];
+  if(query.startsWith('INSERT INTO organisation_invitations')){pending++;return [{affectedRows:1}];}
+  if(query.startsWith('INSERT INTO organisation_subscriptions')){stored=args;return [{affectedRows:1}];}
+  throw Error('Unexpected query: '+query);
+ }};
+ const pool={getConnection:async()=>connection,async execute(query,args){
+  if(query.startsWith('SELECT * FROM organisation_subscriptions'))return [stored?[{organisation_id:stored[0],stripe_customer_id:stored[1],stripe_subscription_id:stored[2],status:stored[3],seat_limit:String(stored[4]),current_period_end:String(stored[5]),cancel_at_period_end:stored[6],updated_at:String(stored[7])}]:[]];
+  if(query.startsWith('SELECT (SELECT COUNT(*)'))return [[{used:members+pending}]];
+  throw Error('Unexpected query: '+query);
+ }};
+ const repo=organisationRepository(pool);
+ // 1 member + 1 pending = 2 seats: another invite is refused.
+ assert.equal(await repo.invite('org','owner','inv2','new@example.test','hash',1000,8000),false);
+ // Lapsed subscription releases enforcement (free pilot behaviour).
+ sub={status:'canceled',seat_limit:2,current_period_end:500};
+ assert.equal(await repo.invite('org','owner','inv2','new@example.test','hash',1000,8000),true);
+ // Upsert + read back with numeric coercion; seatsUsed counts members+pending.
+ assert.equal(await repo.upsertSubscription({organisation_id:'org',stripe_customer_id:'cus_1',stripe_subscription_id:'sub_1',status:'active',seat_limit:5,current_period_end:9000,cancel_at_period_end:0,updated_at:1000}),true);
+ const read=await repo.subscription('org');
+ assert.equal(read.seat_limit,5);assert.equal(read.current_period_end,9000);
+ assert.equal(await repo.seatsUsed('org',1000),members+pending);
 });
