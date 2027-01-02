@@ -14,6 +14,6 @@ export async function POST(req:Request){if(!settings().STRIPE_WEBHOOK_SECRET||!s
  const sid=o.subscription||o.parent?.subscription_details?.subscription; if(sid){const s=await stripe('subscriptions/'+encodeURIComponent(sid));const uid=s.metadata?.user_id;const ends=s.items?.data?.map((i:any)=>i.current_period_end)||[];const end=(s.current_period_end||Math.max(0,...ends))*1000;
  if(uid&&plans.some(p=>p.id===s.metadata?.plan&&p.mode==='subscription')&&['active','trialing'].includes(s.status)&&end>Date.now()){await wallet(uid);await (await aiStore()).extendSubscription(uid,end,s.customer);}}
  }else if(event.type==='customer.subscription.deleted'){
- const uid=o.metadata?.user_id;if(uid)await (await aiStore()).cancelSubscription(uid,o.customer);
+ const uid=o.metadata?.user_id;if(uid&&o.metadata?.plan!=='enterprise')await (await aiStore()).cancelSubscription(uid,o.customer);
  }
  return response({received:true});}catch{console.error('AI billing webhook failed');return response({error:'Webhook processing failed. Retry required.'},500);}}
