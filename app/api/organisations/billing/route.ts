@@ -1,5 +1,5 @@
 import {creator,throttle} from '../../../../lib/accounts';
-import {body,response,sameOrigin} from '../../../../lib/server';
+import {appOrigin,body,response,sameOrigin} from '../../../../lib/server';
 import {organisationStore} from '../../../../lib/organisation-store';
 import {settings,stripe} from '../../../../lib/ai-server';
 import {enterprisePilot,enterpriseEntitlement,enterpriseMonthlyAmount} from '../../../../lib/enterprise-plan';
@@ -22,7 +22,7 @@ export async function POST(req:Request){
   if(!settings().STRIPE_SECRET_KEY||!settings().STRIPE_WEBHOOK_SECRET)return response({error:'Payments are not yet enabled. No charge has been made.'},503);
   if(!await throttle('organisation-checkout:'+found.user.id,10))return response({error:'Please wait before requesting another checkout.'},429);
   const now=Date.now(),sub=await found.store.subscription(input.id),used=await found.store.seatsUsed(input.id,now),entitlement=enterpriseEntitlement(sub,used,now);
-  const back=new URL(req.url).origin+'/organisations';
+  const back=appOrigin(req)+'/organisations';
   if(input.portal){if(!sub?.stripe_customer_id)throw Error('No billing account yet.');const session=await stripe('billing_portal/sessions',new URLSearchParams({customer:sub.stripe_customer_id,return_url:back}));return response({url:session.url});}
   if(entitlement.active)throw Error('This organisation already has an active subscription. Use Manage subscription to change seats.');
   const seats=input.seats===undefined?Math.max(enterprisePilot.teacherSeats,used):Number(input.seats);

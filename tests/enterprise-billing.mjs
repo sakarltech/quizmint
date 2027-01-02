@@ -44,12 +44,15 @@ globalThis.fetch=async(url,options={})=>{
  if(String(url).includes('api.resend.com'))return Response.json({id:'email'});
  throw Error('Unexpected fetch '+url);
 };
-const checkout=await billing.POST(req('owner','POST',{id:org,seats:7}));
+// Simulate Passenger: internal req.url is localhost, APP_URL is the public origin.
+const checkout=await billing.POST(new Request('http://localhost:3000/api/organisations/billing',{method:'POST',headers:{Origin:'http://localhost:3000',cookie:'__Host-quiz_session='+tokens.owner,'Content-Type':'application/json'},body:JSON.stringify({id:org,seats:7})}));
 assert.equal(checkout.status,200);
 const sessionCall=calls.find(c=>c.url.endsWith('/v1/checkout/sessions'));
 assert.ok(calls.some(c=>c.url.includes('/v1/prices?')&&c.url.includes('expand[]=data.tiers')),'price lookup must expand tiers');
 assert.ok(sessionCall.body.includes('line_items%5B0%5D%5Bquantity%5D=7'));
 assert.ok(sessionCall.body.includes('subscription_data%5Bmetadata%5D%5Borganisation_id%5D='+org));
+assert.ok(sessionCall.body.includes('success_url='+encodeURIComponent('https://example.test/organisations?billing=success')),'success_url must use APP_URL origin, not internal req origin');
+assert.ok(!sessionCall.body.includes('localhost'),'checkout URLs must not leak internal origin');
 // Webhook provisions idempotently; replay does not duplicate.
 const hook=object=>{const raw=JSON.stringify({id:'evt',type:'checkout.session.completed',data:{object}}),ts=Math.floor(Date.now()/1000);const sig=createHmac('sha256',secret).update(ts+'.'+raw).digest('hex');return webhook.POST(new Request(root+'/api/ai/webhook',{method:'POST',headers:{'stripe-signature':`t=${ts},v1=${sig}`},body:raw}));};
 assert.equal((await hook({mode:'subscription',subscription:'sub_ent',metadata:{plan:'enterprise-pilot',organisation_id:org}})).status,200);

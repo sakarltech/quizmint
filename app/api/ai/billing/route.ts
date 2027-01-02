@@ -1,11 +1,11 @@
 import {aiAvailability} from '../../../../lib/platform-controls';
 import {aiUser,wallet,settings,stripe} from '../../../../lib/ai-server';
-import {body,response,sameOrigin} from '../../../../lib/server';
+import {appOrigin,body,response,sameOrigin} from '../../../../lib/server';
 import {plans} from '../../../../lib/ai-plans';
 import {throttle} from '../../../../lib/accounts';
 export const dynamic='force-dynamic';
 export async function POST(req:Request){if(!sameOrigin(req))return response({error:'Invalid origin.'},403);const u=await aiUser(req);if(!u)return response({error:'Creator sign-in required.'},401);if(!settings().OPENAI_API_KEY||!settings().STRIPE_SECRET_KEY||!settings().STRIPE_WEBHOOK_SECRET)return response({error:'Payments are not yet enabled. No charge has been made.'},503);
- try{if(!await throttle('checkout:'+u.id,10))return response({error:'Please wait before requesting another checkout.'},429);const x=await body(req);if(u.id.startsWith('admin:'))return response({error:'Administrator AI is free. No purchase is required.'},400);const w=await wallet(u.id);const origin=new URL(req.url).origin;const back=origin+(u.id.startsWith('admin:')?'/admin':'/teacher');
+ try{if(!await throttle('checkout:'+u.id,10))return response({error:'Please wait before requesting another checkout.'},429);const x=await body(req);if(u.id.startsWith('admin:'))return response({error:'Administrator AI is free. No purchase is required.'},400);const w=await wallet(u.id);const origin=appOrigin(req);const back=origin+(u.id.startsWith('admin:')?'/admin':'/teacher');
  if(x.portal){if(!w.customer)throw Error('No billing account yet.');const session=await stripe('billing_portal/sessions',new URLSearchParams({customer:w.customer,return_url:back}));return response({url:session.url});}
  if(!await aiAvailability())return response({error:'AI is temporarily unavailable. New purchases are paused; you can still manage existing billing.'},503);
  const p=plans.find(p=>p.id===x.plan);if(!p)throw Error('Choose a valid plan.');if(p.mode==='subscription'&&w.subscription_end>Date.now())throw Error('You already have an active subscription. Use Manage subscription.');
