@@ -4,10 +4,11 @@ import type {OrganisationSubscription} from './enterprise-plan';
 export type {OrganisationSubscription};
 export type OrganisationRole = 'owner' | 'admin' | 'teacher';
 export type Organisation={id:string;name:string;created:number;role:OrganisationRole};
+export type OrganisationSummary=Organisation&{member_count:number;pending_invitations:number;subscription_status:string|null;seat_limit:number|null;current_period_end:number|null};
 export type OrganisationMember={user_id:string;email:string;role:OrganisationRole;joined:number};
 export type OrganisationInvitation={id:string;email:string;created:number;expires:number};
 export interface OrganisationStore {
- list(userId:string):Promise<Organisation[]>;
+ list(userId:string,now:number):Promise<OrganisationSummary[]>;
  invitations(id:string,userId:string):Promise<OrganisationInvitation[]>;
  invite(id:string,userId:string,invitationId:string,email:string,hash:string,now:number,expires:number):Promise<boolean>;
  revokeInvite(id:string,userId:string,invitationId:string):Promise<boolean>;
@@ -29,7 +30,7 @@ export interface OrganisationStore {
 }
 const changed=(result:{meta?:{changes?:number};changes?:number})=>Number(result?.meta?.changes ?? result?.changes ?? 0)>0;
 const worker:OrganisationStore={
- async list(userId){return (await db().prepare('SELECT o.id,o.name,o.created,m.role FROM organisations o JOIN organisation_members m ON m.organisation_id=o.id WHERE m.user_id=? ORDER BY o.name,o.id LIMIT 100').bind(userId).all<Organisation>()).results;},
+ async list(userId,now){return (await db().prepare('SELECT o.id,o.name,o.created,m.role,(SELECT COUNT(*) FROM organisation_members WHERE organisation_id=o.id) AS member_count,(SELECT COUNT(*) FROM organisation_invitations WHERE organisation_id=o.id AND used_at IS NULL AND expires>?) AS pending_invitations,s.status AS subscription_status,s.seat_limit,s.current_period_end FROM organisations o JOIN organisation_members m ON m.organisation_id=o.id LEFT JOIN organisation_subscriptions s ON s.organisation_id=o.id WHERE m.user_id=? ORDER BY o.name,o.id LIMIT 100').bind(now,userId).all<OrganisationSummary>()).results;},
  async invitations(id,userId){return (await db().prepare("SELECT i.id,i.email,i.created,i.expires FROM organisation_invitations i WHERE i.organisation_id=? AND i.used_at IS NULL AND EXISTS(SELECT 1 FROM organisation_members sender WHERE sender.organisation_id=i.organisation_id AND sender.user_id=i.invited_by AND sender.role IN ('owner','admin')) AND EXISTS(SELECT 1 FROM organisation_members m WHERE m.organisation_id=i.organisation_id AND m.user_id=? AND m.role IN ('owner','admin')) ORDER BY i.created DESC LIMIT 500").bind(id,userId).all<OrganisationInvitation>()).results;},
  async invite(id,userId,invitationId,email,hash,now,expires){return changed(await db().prepare("INSERT INTO organisation_invitations(id,organisation_id,email,token_hash,invited_by,created,expires) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM organisation_members WHERE organisation_id=? AND user_id=? AND role IN ('owner','admin')) AND NOT EXISTS(SELECT 1 FROM organisation_members m JOIN creator_users u ON u.id=m.user_id WHERE m.organisation_id=? AND u.email=?) AND NOT EXISTS(SELECT 1 FROM organisation_subscriptions s WHERE s.organisation_id=? AND (s.status IN ('trialing','active') OR (s.status IN ('past_due','canceled') AND s.current_period_end>?)) AND (SELECT COUNT(*) FROM organisation_members WHERE organisation_id=?)+(SELECT COUNT(*) FROM organisation_invitations WHERE organisation_id=? AND used_at IS NULL AND expires>? AND email<>?)>=s.seat_limit) ON CONFLICT(organisation_id,email) DO UPDATE SET token_hash=excluded.token_hash,invited_by=excluded.invited_by,created=excluded.created,expires=excluded.expires,used_at=NULL").bind(invitationId,id,email,hash,userId,now,expires,id,userId,id,email,id,now,id,id,now,email).run());},
  async revokeInvite(id,userId,invitationId){return changed(await db().prepare("DELETE FROM organisation_invitations WHERE organisation_id=? AND id=? AND used_at IS NULL AND EXISTS(SELECT 1 FROM organisation_members m WHERE m.organisation_id=organisation_invitations.organisation_id AND m.user_id=? AND m.role IN ('owner','admin'))").bind(id,invitationId,userId).run());},

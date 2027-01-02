@@ -105,8 +105,8 @@ assert.equal((await invitations.DELETE(req('teacher','DELETE',{id,invitationId:r
 assert.equal((await invitations.DELETE(req('admin','DELETE',{id,invitationId:revokeId}))).status,200);
 assert.equal((await accept.POST(req('revoked','POST',{token:revokedInvite}))).status,400);
 globalThis.__testEnv.RESEND_API_KEY='';assert.equal((await invite('owner','failing@example.test')).status,503);globalThis.__testEnv.RESEND_API_KEY='test-key';
-failEmail=true;assert.equal((await invite('owner','failing@example.test')).status,503);failEmail=false;
-assert.equal(sql.prepare('SELECT COUNT(*) n FROM organisation_invitations WHERE organisation_id=? AND email=?').get(id,'failing@example.test').n,0,'A failed delivery invalidates the link');
+failEmail=true;const failedInvite=await invite('owner','failing@example.test');assert.equal(failedInvite.status,201);const failedBody=await failedInvite.json();assert.equal(failedBody.emailSent,false);assert.ok(failedBody.link);failEmail=false;
+assert.equal(sql.prepare('SELECT COUNT(*) n FROM organisation_invitations WHERE organisation_id=? AND email=?').get(id,'failing@example.test').n,1,'A failed delivery keeps the invitation with a copyable link');
 assert.equal((await invite('owner','race@example.test')).status,201);const raceInvite=tokenFromLastEmail();
 const raced=await Promise.all([accept.POST(req('race','POST',{token:raceInvite})),accept.POST(req('race','POST',{token:raceInvite}))]);assert.deepEqual(raced.map(r=>r.status).sort(),[200,400],'Only one concurrent acceptance succeeds');
 assert.equal((await invite('admin','another@example.test')).status,201);const adminInvite=tokenFromLastEmail();

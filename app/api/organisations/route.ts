@@ -10,7 +10,7 @@ async function account(req:Request){return creator(req.headers.get('cookie'));}
 export async function GET(req:Request){
  const user=await account(req);if(!user)return response({error:'Sign in to your creator account.'},401);
  const store=await organisationStore(),id=new URL(req.url).searchParams.get('id');
- if(id===null)return response({organisations:await store.list(user.id)});
+ if(id===null)return response({organisations:await store.list(user.id,Date.now())});
  if(!validId(id))return response({error:'Organisation not found.'},404);
  const organisation=await store.detail(id,user.id);if(!organisation)return response({error:'Organisation not found.'},404);
  const members=organisation.role==='teacher'?[]:await store.members(id,user.id);
