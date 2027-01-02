@@ -4,7 +4,20 @@ export const nullableDiagramSchema={anyOf:[diagramSchema,{type:'null'}]};
 
 export type IllustrationElement={kind:'path'|'ellipse'|'rect'|'line'|'text';x:number;y:number;width:number;height:number;d:string;text:string;fill:'none'|'white'|'mint'|'purple'|'amber'|'coral'|'blue'|'ink';stroke:'none'|'white'|'mint'|'purple'|'amber'|'coral'|'blue'|'ink'};
 export type Illustration={type:'illustration';title:string;description:string;elements:IllustrationElement[]};
-export type Diagram=BasicDiagram|Illustration;
+// AI-generated raster illustration (see lib/diagram-image.ts). Inline data
+// URLs are length-capped; note the quiz-save request limit is far smaller
+// than this cap, so generated images need the question-image store before
+// the image path is enabled in production (docs/diagram-images.md).
+export type ImageDiagram={type:'image';title:string;description:string;src:string};
+export type Diagram=BasicDiagram|Illustration|ImageDiagram;
+export const MAX_DIAGRAM_IMAGE_SRC=2800000;
+function validateImage(d:any):ImageDiagram{
+ const src=typeof d.src==='string'?d.src.trim():'';
+ const dataUrl=/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(src)&&src.length<=MAX_DIAGRAM_IMAGE_SRC;
+ let https=false;try{const url=new URL(src);https=url.protocol==='https:'&&src.length<=2048;}catch{https=false;}
+ if(typeof d.title!=='string'||!d.title.trim()||d.title.length>80||typeof d.description!=='string'||!d.description.trim()||d.description.length>500||(!dataUrl&&!https))throw Error('The diagram image format is invalid. Please regenerate it.');
+ return {type:'image',title:d.title.trim(),description:d.description.trim(),src};
+}
 const palette=['none','white','mint','purple','amber','coral','blue','ink'];
 export const illustrationSchema={type:'object',additionalProperties:false,required:['type','title','description','elements'],properties:{type:{type:'string',enum:['illustration']},title:{type:'string'},description:{type:'string'},elements:{type:'array',items:{type:'object',additionalProperties:false,required:['kind','x','y','width','height','d','text','fill','stroke'],properties:{kind:{type:'string',enum:['path','ellipse','rect','line','text']},x:{type:'number'},y:{type:'number'},width:{type:'number'},height:{type:'number'},d:{type:'string'},text:{type:'string'},fill:{type:'string',enum:palette},stroke:{type:'string',enum:palette}}}}}};
 export const explicitDiagramSchema={anyOf:[diagramSchema,illustrationSchema]};
@@ -25,6 +38,7 @@ export const illustrationInstructions='The creator has explicitly requested a vi
 
 export function validateDiagram(d:any):Diagram{
  if(d?.type==='illustration')return validateIllustration(d);
+ if(d?.type==='image')return validateImage(d);
  if(!d||!['counting','shapes','fractions','bars','flow'].includes(d.type)||typeof d.title!=='string'||!d.title.trim()||d.title.length>80||typeof d.description!=='string'||!d.description.trim()||d.description.length>500||!Number.isInteger(d.total)||d.total<0||d.total>12||!Array.isArray(d.items)||d.items.length<1||d.items.length>8)throw Error('The diagram format is invalid. Please regenerate it.');
  const items=d.items.map((i:any)=>{if(!i||typeof i.label!=='string'||i.label.length>48||!Number.isInteger(i.value)||i.value<0||i.value>1000||!['circle','square','triangle','star'].includes(i.shape)||!['mint','blue','coral','amber'].includes(i.colour))throw Error('The diagram contains invalid labels or values. Please regenerate it.');return {label:i.label.trim(),value:i.value,shape:i.shape,colour:i.colour};});
  if(d.type==='counting'&&(items.length>4||items.some((i:any)=>i.value>10)))throw Error('Counting diagrams support up to four groups of ten objects.');
